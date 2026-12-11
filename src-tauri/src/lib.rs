@@ -44,6 +44,15 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "QuickMD".into());
+            // Remember the folder for the next Open dialog.
+            if let Some(parent) = file.parent() {
+                let dir = parent.to_string_lossy().into_owned();
+                let mut cfg = state.config.lock().unwrap();
+                if cfg.last_folder != dir {
+                    cfg.last_folder = dir;
+                    let _ = config::save(&config::config_path(), &cfg);
+                }
+            }
             RenderPayload {
                 html: markdown::render(&src),
                 title,
@@ -56,6 +65,32 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
             error: Some(e),
         },
     }
+}
+
+/// Open the native file picker (starting in the last opened folder) and push
+/// the chosen path to the frontend as a `quickmd://file-picked` event.
+#[tauri::command]
+fn pick_md_file(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    use tauri_plugin_dialog::DialogExt;
+    let dir = state.config.lock().unwrap().last_folder.clone();
+    let mut builder = app
+        .dialog()
+        .file()
+        .add_filter("Markdown", &["md", "markdown"])
+        .set_title("Open Markdown");
+    if !dir.is_empty() {
+        builder = builder.set_directory(dir);
+    }
+    builder.pick_file(move |file| {
+        let path = file
+            .as_ref()
+            .and_then(|f| f.as_path())
+            .map(|p| p.to_string_lossy().into_owned());
+        if let Some(p) = path {
+            use tauri::Emitter;
+            let _ = app.emit("quickmd://file-picked", p);
+        }
+    });
 }
 
 /// Return the persisted theme preference ("system" | "dark" | "light").
@@ -163,6 +198,7 @@ pub fn run() {
     let cfg = config::load(&config_path);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             config: Mutex::new(cfg),
             initial_file: Mutex::new(initial_file),
@@ -171,7 +207,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_rendered_html,
             get_theme,
-            set_theme
+            set_theme,
+            pick_md_file
         ])
         .setup(|app| {
             let handle = app.handle().clone();

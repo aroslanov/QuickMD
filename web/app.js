@@ -71,17 +71,21 @@ async function render(path) {
 
   if (payload.error) {
     emptyState.hidden = true;
+    content.hidden = false;
     showError(payload.error);
     return;
   }
 
   if (payload.html && payload.html.trim().length > 0) {
     emptyState.hidden = true;
+    content.hidden = false;
     content.innerHTML = payload.html;
     // Keep an active search consistent with a re-rendered document.
     if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
   } else {
-    // No file opened: minimal empty state with a hint.
+    // No file opened: minimal empty state with a hint; clicking it opens the
+    // native file picker.
+    content.hidden = true;
     content.innerHTML = "";
     emptyState.hidden = false;
   }
@@ -255,6 +259,23 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("blur", hideContextMenu);
 window.addEventListener("resize", hideContextMenu);
+
+// ===== Open File dialog (click empty state) =====
+async function openFilePicker() {
+  try {
+    await invoke("pick_md_file");
+  } catch (e) {
+    console.error("pick_md_file failed", e);
+  }
+}
+
+emptyState.addEventListener("click", openFilePicker);
+
+if (window.__TAURI__ && window.__TAURI__.event) {
+  window.__TAURI__.event.listen("quickmd://file-picked", (e) => {
+    if (typeof e.payload === "string" && e.payload) render(e.payload);
+  });
+}
 
 // ===== Drag & drop (Task 8) =====
 // Tauri forwards OS drags onto the webview as `tauri://drag-drop`; open the

@@ -56,10 +56,12 @@ impl Default for WindowState {
 }
 
 /// Everything QuickMD persists between runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Config {
     pub window: WindowState,
     pub theme: Theme,
+    /// Folder of the last opened file; start point for the Open dialog.
+    pub last_folder: String,
 }
 
 /// Resolve `~/.configs/quickmd.ini` (`~` = user home; `USERPROFILE` on Windows).
@@ -101,6 +103,7 @@ pub fn load(path: &Path) -> Config {
                     cfg.window.maximized = matches!(value, "true" | "1" | "yes")
                 }
                 ("general", "theme") => cfg.theme = Theme::parse(value),
+                ("general", "last_folder") => cfg.last_folder = value.to_string(),
                 _ => {}
             }
         }
@@ -114,13 +117,14 @@ pub fn save(path: &Path, cfg: &Config) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let contents = format!(
-        "[window]\nx = {}\ny = {}\nwidth = {}\nheight = {}\nmaximized = {}\n\n[general]\ntheme = {}\n",
+        "[window]\nx = {}\ny = {}\nwidth = {}\nheight = {}\nmaximized = {}\n\n[general]\ntheme = {}\nlast_folder = {}\n",
         cfg.window.x,
         cfg.window.y,
         cfg.window.width,
         cfg.window.height,
         cfg.window.maximized,
-        cfg.theme.as_str()
+        cfg.theme.as_str(),
+        cfg.last_folder
     );
     std::fs::write(path, contents)
 }
@@ -145,6 +149,7 @@ mod tests {
                 maximized: true,
             },
             theme: Theme::Dark,
+            last_folder: "C:\\notes\\some folder".to_string(),
         };
         save(&path, &cfg).expect("save failed");
         let loaded = load(&path);

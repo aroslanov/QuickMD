@@ -145,6 +145,7 @@ body {
   color: var(--muted);
   text-align: center;
   gap: 4px;
+  cursor: pointer;
 }
 
 #empty-state code {
