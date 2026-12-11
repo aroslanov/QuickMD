@@ -2,7 +2,8 @@
 
 Maps the "Extended Markdown Rendering Support" spec (phases P0–P8, see
 `design-extensions.md`) to what the tree actually implements. Branch
-`feat/mdview`, current tree implements P0–P7.
+`feat/mdview`, current tree implements P0–P8. Unimplemented and deferred
+features are tracked in [`ROADMAP.md`](../ROADMAP.md).
 
 Legend: ✅ done · 🟡 partial · ⬜ not started · ⛔ deferred (documented decision)
 

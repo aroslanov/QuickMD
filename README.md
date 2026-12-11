@@ -117,6 +117,9 @@ Rust + [Tauri v2](https://tauri.app) with a vanilla HTML/CSS/JS frontend and no 
 
 ## Known limitations
 
+See [`ROADMAP.md`](ROADMAP.md) for the full list of unimplemented features,
+deferral reasons, and candidate next work. Summary of current rough edges:
+
 - `cuda` fences are highlighted as C++ (no CUDA grammar in highlight.js).
 - Inline SVG in Markdown is stripped by the sanitizer; use ` ```dot ` fences or image files instead.
 - Graphviz diagrams in dark theme are inverted via CSS, which can show a faint plate rectangle.
