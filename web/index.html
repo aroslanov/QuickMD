@@ -4,9 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>QuickMD</title>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <h1>QuickMD</h1>
-    <p>Scaffold OK.</p>
+    <header id="topbar">
+      <span id="doc-title"></span>
+      <button id="theme-toggle" type="button" title="Theme" aria-label="Cycle color theme">◐</button>
+    </header>
+
+    <main id="content" tabindex="0"></main>
+
+    <div id="empty-state" hidden>
+      <p><strong>QuickMD</strong></p>
+      <p>Drop a <code>.md</code> file here, or open one with</p>
+      <p><code>mdview.exe path\to\file.md</code></p>
+    </div>
+
+    <script src="app.js"></script>
   </body>
 </html>

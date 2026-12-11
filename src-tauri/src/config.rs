@@ -16,7 +16,7 @@ impl Default for Theme {
 }
 
 impl Theme {
-    fn as_str(&self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Theme::System => "system",
             Theme::Dark => "dark",
@@ -24,7 +24,7 @@ impl Theme {
         }
     }
 
-    fn parse(s: &str) -> Theme {
+    pub fn parse(s: &str) -> Theme {
         match s.trim().to_ascii_lowercase().as_str() {
             "dark" => Theme::Dark,
             "light" => Theme::Light,

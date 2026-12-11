@@ -58,6 +58,20 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
     }
 }
 
+/// Return the persisted theme preference ("system" | "dark" | "light").
+#[tauri::command]
+fn get_theme(state: tauri::State<'_, AppState>) -> String {
+    state.config.lock().unwrap().theme.as_str().to_string()
+}
+
+/// Update and persist the theme preference.
+#[tauri::command]
+fn set_theme(theme: String, state: tauri::State<'_, AppState>) {
+    let mut cfg = state.config.lock().unwrap();
+    cfg.theme = config::Theme::parse(&theme);
+    let _ = config::save(&config::config_path(), &cfg);
+}
+
 /// Clamp a saved window position so the window stays on some monitor.
 /// If the saved spot is off every screen (monitor changed / removed), re-center
 /// on the primary monitor.
@@ -119,7 +133,11 @@ pub fn run() {
             initial_file: Mutex::new(initial_file),
             last_save: Mutex::new(None),
         })
-        .invoke_handler(tauri::generate_handler![get_rendered_html])
+        .invoke_handler(tauri::generate_handler![
+            get_rendered_html,
+            get_theme,
+            set_theme
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
             if let Some(window) = handle.get_webview_window("main") {
