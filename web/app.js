@@ -398,6 +398,10 @@ function closeSearch() {
   searchbar.setAttribute("aria-hidden", "true");
   searchInput.value = "";
   clearMatches();
+  // The bar hides via opacity, not display:none, so the input would keep
+  // focus and swallow every document shortcut; hand focus back to the
+  // scroll container.
+  content.focus();
 }
 
 searchInput.addEventListener("input", () => highlightQuery(searchInput.value));
@@ -434,6 +438,9 @@ const ctxExport = document.getElementById("ctx-export");
 
 function hideContextMenu() {
   ctxMenu.classList.remove("open");
+  // Same opacity-hidden pattern: a focused menu button would re-trigger on
+  // Enter/Space after the menu is gone.
+  if (ctxMenu.contains(document.activeElement)) document.activeElement.blur();
 }
 
 document.addEventListener("contextmenu", (e) => {

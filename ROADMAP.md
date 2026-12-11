@@ -30,6 +30,7 @@ for what ships in the binary.
 | Graphviz dark-theme plate artifact | S | The CSS invert filter can show a faint rectangle; needs a background-aware theme pass in the dot renderer |
 | `adoptedStyleSheets` recycling | S | Sheets accumulate per diagram render (bounded by the 50-diagram cap); recycle on document reload |
 | AVIF / animated GIF guarantees | S | Depends on the installed WebView2 runtime; could detect and warn |
+| Huge-document memory guard | M | Field test: a 5.5 MB doc renders and stays responsive, but the WebView2 process tree peaks at ~2.3 GB RAM (DOM size, not the Rust pipeline, which is ms-scale). A soft warning above ~2 MB, or chunked rendering, would bound this |
 
 ## C. Process / distribution
 

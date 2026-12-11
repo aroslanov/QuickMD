@@ -166,6 +166,9 @@ body {
   height: 28px;
   font-size: 15px;
   line-height: 1;
+  /* "{ }" must stay on one line: the wrap point collapses the space and
+     the braces stack vertically, overflowing the fixed-size box. */
+  white-space: nowrap;
   cursor: pointer;
 }
 
