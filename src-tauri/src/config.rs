@@ -62,6 +62,8 @@ pub struct Config {
     pub theme: Theme,
     /// Folder of the last opened file; start point for the Open dialog.
     pub last_folder: String,
+    /// Allow remote (http/https) images in documents. Off by default.
+    pub allow_remote: bool,
 }
 
 /// Resolve `~/.configs/quickmd.ini` (`~` = user home; `USERPROFILE` on Windows).
@@ -104,6 +106,7 @@ pub fn load(path: &Path) -> Config {
                 }
                 ("general", "theme") => cfg.theme = Theme::parse(value),
                 ("general", "last_folder") => cfg.last_folder = value.to_string(),
+                ("general", "allow_remote") => cfg.allow_remote = matches!(value, "true" | "1" | "yes"),
                 _ => {}
             }
         }
@@ -117,14 +120,15 @@ pub fn save(path: &Path, cfg: &Config) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let contents = format!(
-        "[window]\nx = {}\ny = {}\nwidth = {}\nheight = {}\nmaximized = {}\n\n[general]\ntheme = {}\nlast_folder = {}\n",
+        "[window]\nx = {}\ny = {}\nwidth = {}\nheight = {}\nmaximized = {}\n\n[general]\ntheme = {}\nlast_folder = {}\nallow_remote = {}\n",
         cfg.window.x,
         cfg.window.y,
         cfg.window.width,
         cfg.window.height,
         cfg.window.maximized,
         cfg.theme.as_str(),
-        cfg.last_folder
+        cfg.last_folder,
+        cfg.allow_remote
     );
     std::fs::write(path, contents)
 }
@@ -150,6 +154,7 @@ mod tests {
             },
             theme: Theme::Dark,
             last_folder: "C:\\notes\\some folder".to_string(),
+            allow_remote: true,
         };
         save(&path, &cfg).expect("save failed");
         let loaded = load(&path);

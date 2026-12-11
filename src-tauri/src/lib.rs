@@ -1,8 +1,9 @@
 pub mod config;
 pub mod markdown;
 
+use regex::Regex;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use tauri::{Manager, PhysicalPosition, PhysicalSize};
@@ -38,32 +39,149 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
             error: None,
         };
     };
-    match markdown::read_source(&file) {
-        Ok(src) => {
-            let title = file
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "QuickMD".into());
-            // Remember the folder for the next Open dialog.
-            if let Some(parent) = file.parent() {
-                let dir = parent.to_string_lossy().into_owned();
-                let mut cfg = state.config.lock().unwrap();
-                if cfg.last_folder != dir {
-                    cfg.last_folder = dir;
-                    let _ = config::save(&config::config_path(), &cfg);
-                }
-            }
-            RenderPayload {
-                html: markdown::render(&src),
-                title,
-                error: None,
+    if let Ok(src) = markdown::read_source(&file) {
+        if src.len() > markdown::MAX_SOURCE_BYTES {
+            return RenderPayload {
+                html: String::new(),
+                title: "QuickMD".into(),
+                error: Some(format!(
+                    "document exceeds the {} MB rendering limit",
+                    markdown::MAX_SOURCE_BYTES / (1024 * 1024)
+                )),
+            };
+        }
+        let (front_matter, body) = markdown::split_front_matter(&src);
+        let mut cfg = state.config.lock().unwrap();
+        // Remember the folder for the next Open dialog.
+        if let Some(parent) = file.parent() {
+            let dir = parent.to_string_lossy().into_owned();
+            if cfg.last_folder != dir {
+                cfg.last_folder = dir;
+                let _ = config::save(&config::config_path(), &cfg);
             }
         }
-        Err(e) => RenderPayload {
-            html: String::new(),
-            title: "QuickMD".into(),
-            error: Some(e),
-        },
+        let allow_remote = cfg.allow_remote;
+        drop(cfg);
+        let title = file
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "QuickMD".into());
+        let mut html = markdown::render(&body);
+        html = markdown::sanitize(&markdown::prepare(&html));
+        html = rewrite_images(&html, file.parent(), allow_remote);
+        if let Some(raw) = front_matter {
+            html.insert_str(0, &markdown::front_matter_html(&raw));
+        }
+        return RenderPayload {
+            html,
+            title,
+            error: None,
+        };
+    }
+    let e = markdown::read_source(&file).unwrap_err();
+    RenderPayload {
+        html: String::new(),
+        title: "QuickMD".into(),
+        error: Some(e),
+    }
+}
+
+/// Gray box shown when an image is missing, out of scope, or remote-disabled.
+const PLACEHOLDER_IMG: &str = "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23808080' fill-opacity='0.15'/%3E%3C/svg%3E";
+
+/// Resolve an image `src` from the document into a scoped `quickmd-asset://`
+/// URL. Only paths inside the document's own directory are served; anything
+/// else (traversal, symlinks out of the tree, absolute paths elsewhere,
+/// remote URLs when disabled) becomes the placeholder.
+fn rewrite_images(html: &str, doc_dir: Option<&std::path::Path>, allow_remote: bool) -> String {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r#"(<img\b[^>]*?\bsrc=")([^"]*)(")"#).unwrap());
+    let doc_canon = doc_dir.and_then(|d| std::fs::canonicalize(d).ok());
+    re.replace_all(html, |caps: &regex::Captures| {
+        let src = &caps[2];
+        let new = if src.starts_with("data:") {
+            src.to_string()
+        } else if src.starts_with("http://") || src.starts_with("https://") {
+            if allow_remote {
+                src.to_string()
+            } else {
+                PLACEHOLDER_IMG.to_string()
+            }
+        } else {
+            match resolve_in_scope(src, doc_canon.as_deref()) {
+                Some(p) => asset_url(&p),
+                None => PLACEHOLDER_IMG.to_string(),
+            }
+        };
+        format!("{}{}{}", &caps[1], new, &caps[3])
+    })
+    .into_owned()
+}
+
+fn resolve_in_scope(src: &str, doc_canon: Option<&std::path::Path>) -> Option<PathBuf> {
+    let root = doc_canon?;
+    let candidate = PathBuf::from(src);
+    let joined = if candidate.is_absolute() {
+        candidate
+    } else {
+        root.join(candidate)
+    };
+    let canon = std::fs::canonicalize(&joined).ok()?;
+    // Component-wise prefix check: ../ escapes and symlinked trees out fail.
+    if canon.starts_with(root) {
+        Some(canon)
+    } else {
+        None
+    }
+}
+
+fn asset_url(p: &std::path::Path) -> String {
+    // canonicalize yields `\\?\`-prefixed backslash paths, which WebView2 cannot
+    // route; URLs use forward slashes and no device prefix.
+    let mut s = p.to_string_lossy().replace('\\', "/");
+    for prefix in ["//?/", "//./"] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            s = rest.to_string();
+            break;
+        }
+    }
+    // Windows: wry routes custom protocols through an http workaround host
+    // (http://<scheme>.localhost/...), which WebView2's resource filter matches;
+    // other platforms serve the scheme URL directly.
+    #[cfg(target_os = "windows")]
+    let mut url = String::from("http://quickmd-asset.localhost/");
+    #[cfg(not(target_os = "windows"))]
+    let mut url = String::from("quickmd-asset://localhost/");
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'_' | b'-') {
+            url.push(b as char);
+        } else {
+            url.push_str(&format!("%{b:02X}"));
+        }
+    }
+    url
+}
+
+fn mime_for(path: &std::path::Path) -> &'static str {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("gif") => "image/gif",
+        Some("apng") => "image/apng",
+        Some("svg") => "image/svg+xml",
+        Some("bmp") => "image/bmp",
+        Some("avif") => "image/avif",
+        Some("ico") => "image/x-icon",
+        Some("mp3") | Some("mp4") | Some("wav") | Some("ogg") | Some("webm") => {
+            "audio/mpeg"
+        }
+        _ => "application/octet-stream",
     }
 }
 
@@ -91,6 +209,22 @@ fn pick_md_file(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
             let _ = app.emit("quickmd://file-picked", p);
         }
     });
+}
+
+/// Open an external link in the system browser (frontend intercepts anchor
+/// clicks; http/https/mailto only, never arbitrary protocols).
+#[tauri::command]
+fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !(url.starts_with("http://")
+        || url.starts_with("https://")
+        || url.starts_with("mailto:"))
+    {
+        return Err("only http(s) and mailto links can open externally".into());
+    }
+    app.opener()
+        .open_url(url, None::<String>)
+        .map_err(|e| e.to_string())
 }
 
 /// Return the persisted theme preference ("system" | "dark" | "light").
@@ -199,6 +333,32 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        // Serve document-local images from a scoped custom protocol. URLs are
+        // only ever produced by `rewrite_images` after the scope check; the
+        // sanitizer strips foreign `quickmd-asset:` srcs from hostile markup.
+        .register_asynchronous_uri_scheme_protocol(
+            "quickmd-asset",
+            |_ctx, request, responder| {
+                let rest = request.uri().path().trim_start_matches('/');
+                let decoded = percent_encoding::percent_decode_str(rest)
+                    .decode_utf8_lossy()
+                    .into_owned();
+                let path = PathBuf::from(decoded);
+                let response = match std::fs::read(&path) {
+                    Ok(bytes) => tauri::http::Response::builder()
+                        .status(200)
+                        .header("Content-Type", mime_for(&path))
+                        .body(bytes)
+                        .unwrap(),
+                    Err(_) => tauri::http::Response::builder()
+                        .status(404)
+                        .body(Vec::new())
+                        .unwrap(),
+                };
+                responder.respond(response);
+            },
+        )
         .manage(AppState {
             config: Mutex::new(cfg),
             initial_file: Mutex::new(initial_file),
@@ -208,7 +368,8 @@ pub fn run() {
             get_rendered_html,
             get_theme,
             set_theme,
-            pick_md_file
+            pick_md_file,
+            open_external
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -262,4 +423,43 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rewrite_images_scopes_and_gates() {
+        let dir = std::env::temp_dir().join("quickmd_img_scope");
+        let _ = std::fs::create_dir_all(&dir);
+        std::fs::write(dir.join("pic.png"), b"x").unwrap();
+        let outside = std::env::temp_dir().join("quickmd_img_outside");
+        let _ = std::fs::create_dir_all(&outside);
+        std::fs::write(outside.join("secret.png"), b"x").unwrap();
+
+        let html = "<img src=\"pic.png\"><img src=\"../quickmd_img_outside/secret.png\">\
+                    <img src=\"https://x/y.png\"><img src=\"data:image/png;base64,AA\">";
+        let local = rewrite_images(html, Some(&dir), false);
+        // Windows serves scoped assets via wry's http workaround host.
+        assert!(local.contains("quickmd-asset"), "scoped image not rewritten");
+        assert!(!local.contains("quickmd_img_outside"), "traversal escaped scope");
+        assert!(local.contains(PLACEHOLDER_IMG), "remote not gated");
+        assert!(local.contains("data:image/png;base64,AA"), "data uri dropped");
+        let remote = rewrite_images(html, Some(&dir), true);
+        assert!(remote.contains("https://x/y.png"), "remote not passed when enabled");
+    }
+
+    #[test]
+    fn asset_url_round_trips_unicode_and_spaces() {
+        let p = PathBuf::from("C:\\Users\\user\\my notes 中文 é.png");
+        let url = asset_url(&p);
+        let rest = url
+            .trim_start_matches("http://quickmd-asset.localhost/")
+            .trim_start_matches("quickmd-asset://localhost/");
+        let decoded = percent_encoding::percent_decode_str(rest)
+            .decode_utf8_lossy()
+            .into_owned();
+        assert_eq!(decoded, "C:/Users/user/my notes 中文 é.png");
+    }
 }

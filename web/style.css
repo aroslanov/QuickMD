@@ -19,6 +19,11 @@
   --error-fg: #cf222e;
   --error-bg: #ffebe9;
   --error-border: #ff8182;
+  --ac-note: #0969da;
+  --ac-tip: #1a7f37;
+  --ac-important: #8250df;
+  --ac-warning: #9a6700;
+  --ac-caution: #cf222e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,6 +45,11 @@
     --error-fg: #ff7b72;
     --error-bg: #490202;
     --error-border: #da3633;
+    --ac-note: #4493f8;
+    --ac-tip: #3fb950;
+    --ac-important: #ab7df8;
+    --ac-warning: #d29922;
+    --ac-caution: #f85149;
   }
 }
 
@@ -61,6 +71,11 @@
   --error-fg: #ff7b72;
   --error-bg: #490202;
   --error-border: #da3633;
+  --ac-note: #4493f8;
+  --ac-tip: #3fb950;
+  --ac-important: #ab7df8;
+  --ac-warning: #d29922;
+  --ac-caution: #f85149;
 }
 
 /* ===== Base layout ===== */
@@ -423,4 +438,102 @@ body {
 #content mark.quickmd-current {
   outline: 2px solid var(--link);
   border-radius: 2px;
+}
+
+/* ===== Extended rendering ===== */
+/* Callouts (Obsidian) and alerts (GitHub) share comrak's callout pipeline. */
+#content .callout,
+#content .markdown-alert {
+  padding: 8px 16px;
+  margin: 0 0 16px;
+  border-left: 0.25em solid var(--muted);
+  border-radius: 6px;
+  background: var(--code-bg);
+}
+
+#content .callout-title,
+#content .markdown-alert-title {
+  font-weight: 600;
+}
+
+#content .callout[data-callout="note"],
+#content .markdown-alert-note {
+  border-left-color: var(--ac-note);
+}
+#content .callout[data-callout="tip"],
+#content .markdown-alert-tip,
+#content .callout[data-callout="info"] {
+  border-left-color: var(--ac-tip);
+}
+#content .callout[data-callout="important"],
+#content .markdown-alert-important {
+  border-left-color: var(--ac-important);
+}
+#content .callout[data-callout="warning"],
+#content .markdown-alert-warning {
+  border-left-color: var(--ac-warning);
+}
+#content .callout[data-callout="caution"],
+#content .markdown-alert-caution,
+#content .callout[data-callout="danger"] {
+  border-left-color: var(--ac-caution);
+}
+
+#content kbd {
+  font-family: "Cascadia Code", "Consolas", "SF Mono", Menlo, monospace;
+  font-size: 85%;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+}
+
+#content ul.contains-task-list {
+  list-style-type: none;
+}
+
+#content .footnotes {
+  margin-top: 32px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9em;
+  color: var(--quote-fg);
+}
+
+#content figure {
+  margin: 0 0 16px;
+}
+
+#content figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+#content details {
+  margin: 0 0 16px;
+}
+
+#content details > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+#content details.frontmatter > summary {
+  font-size: 0.9em;
+}
+
+#content details.frontmatter table {
+  margin-top: 8px;
+}
+
+/* Math before the KaTeX upgrade pass: keep the raw TeX readable. */
+#content div[data-math-style="display"] {
+  font-family: "Cascadia Code", "Consolas", "SF Mono", Menlo, monospace;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 16px;
+  overflow-x: auto;
 }

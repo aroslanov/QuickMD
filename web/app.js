@@ -277,6 +277,29 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   });
 }
 
+// ===== External links (security) =====
+// Sanitized documents can still contain http(s)/mailto anchors; open them in
+// the system browser instead of navigating the webview. Every other href
+// (relative paths, data:, file:, …) is blocked: document content must never
+// navigate the webview. In-page fragments (#fn-…, #headings) keep working.
+document.addEventListener(
+  "click",
+  (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    const href = a.getAttribute("href") || "";
+    if (/^(https?:|mailto:)/i.test(href)) {
+      e.preventDefault();
+      invoke("open_external", { url: href }).catch((err) => console.error(err));
+    } else if (!href.startsWith("#")) {
+      e.preventDefault();
+    }
+  },
+  true
+);
+// Document content must never spawn windows or navigate away.
+window.open = () => null;
+
 // ===== Drag & drop (Task 8) =====
 // Tauri forwards OS drags onto the webview as `tauri://drag-drop`; open the
 // first .md in the drop list (anything else renders its error gracefully).
