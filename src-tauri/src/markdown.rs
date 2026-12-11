@@ -153,7 +153,9 @@ pub fn sanitize(html: &str) -> String {
 pub fn prepare(html: &str) -> String {
     static CODE_LANG: OnceLock<Regex> = OnceLock::new();
     let code_lang =
-        CODE_LANG.get_or_init(|| Regex::new(r#"<code class="language-([^"\s>]+)""#).unwrap());
+        // The trailing `>` must be part of the match: the replacement emits its
+        // own, and leaving the original would prefix the code with `>`.
+        CODE_LANG.get_or_init(|| Regex::new(r#"<code class="language-([^"\s>]+)">"#).unwrap());
     code_lang.replace_all(html, "<code data-lang=\"$1\">").into_owned()
 }
 
@@ -352,6 +354,11 @@ mod tests {
         assert!(
             clean.contains("data-lang=\"rust\""),
             "language lost: {clean}"
+        );
+        // The rewritten tag must not leave the original `>` in front of the code.
+        assert!(
+            clean.contains("data-lang=\"rust\">x"),
+            "stray '>' after data-lang rewrite: {clean}"
         );
         assert!(clean.contains("align=\"left\""), "align left lost: {clean}");
         assert!(clean.contains("align=\"right\""), "align right lost: {clean}");

@@ -88,12 +88,42 @@ $$\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}$$
 
 Currency is not math: it costs $5 and $10, but `code $x^2$ stays literal`.
 
+Malformed stays readable and red: $\notacommand{x}$
+
 ## Code
 
 ```rust
 fn main() {
     println!("Hello, QuickMD!");
 }
+```
+
+```python
+def greet(name: str) -> str:
+    # comment
+    return f"Hello, {name}!"
+```
+
+```toml
+[package]
+name = "quickmd"
+deps = ["comrak", "ammonia"]
+```
+
+```wgsl
+@fragment
+fn main() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0, 0.0, 0.0, 1.0);
+}
+```
+
+```powershell
+if ($true) { Write-Host "Hi" }
+```
+
+```diff
+- old line
++ new line
 ```
 
 ```mermaid

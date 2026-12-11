@@ -82,6 +82,11 @@ async function render(path) {
     content.innerHTML = payload.html;
     // Keep an active search consistent with a re-rendered document.
     if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
+    // Lazy renderers (highlighting, math) upgrade the document asynchronously;
+    // the render token inside guarantees stale results cannot paint.
+    QuickRenderers.upgrade(content).then(() => {
+      if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
+    });
   } else {
     // No file opened: minimal empty state with a hint; clicking it opens the
     // native file picker.

@@ -63,7 +63,7 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 | P0 | Audit + baseline benchmark | done (numbers in README bench section) |
 | P1 | This design | done |
 | P2 | Security: sanitizer, link policy, remote gate, asset scope, limits; comrak extensions, images, extended CSS | done (36 unit tests; both themes verified visually) |
-| P3 | Highlighting (lazy grammars) + math (KaTeX) + renderer registry | planned |
+| P3 | Highlighting (lazy grammars) + math (KaTeX) + renderer registry | done (vendored hljs 11 + KaTeX 0.16; custom grammars for toml/batch/hlsl/wgsl; cuda→cpp; both themes verified) |
 | P4 | Mermaid + Graphviz + registry | planned |
 | P5 | Secondary formats (csv/tsv/wavedrom; rest deferred) | planned |
 | P6 | Viewer improvements | planned |

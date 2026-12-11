@@ -24,6 +24,18 @@
   --ac-important: #8250df;
   --ac-warning: #9a6700;
   --ac-caution: #cf222e;
+  --hl-keyword: #cf222e;
+  --hl-string: #0a3069;
+  --hl-comment: #6e7781;
+  --hl-number: #0550ae;
+  --hl-title: #8250df;
+  --hl-attr: #0550ae;
+  --hl-type: #1a7f37;
+  --hl-variable: #953800;
+  --hl-operator: #cf222e;
+  --hl-symbol: #0550ae;
+  --hl-section: #0550ae;
+  --hl-punctuation: #1f2328;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -50,6 +62,18 @@
     --ac-important: #ab7df8;
     --ac-warning: #d29922;
     --ac-caution: #f85149;
+    --hl-keyword: #ff7b72;
+    --hl-string: #a5d6ff;
+    --hl-comment: #9198a1;
+    --hl-number: #79c0ff;
+    --hl-title: #d2a8ff;
+    --hl-attr: #79c0ff;
+    --hl-type: #7ee787;
+    --hl-variable: #ffa657;
+    --hl-operator: #ff7b72;
+    --hl-symbol: #79c0ff;
+    --hl-section: #79c0ff;
+    --hl-punctuation: #e6edf3;
   }
 }
 
@@ -76,6 +100,18 @@
   --ac-important: #ab7df8;
   --ac-warning: #d29922;
   --ac-caution: #f85149;
+  --hl-keyword: #ff7b72;
+  --hl-string: #a5d6ff;
+  --hl-comment: #9198a1;
+  --hl-number: #79c0ff;
+  --hl-title: #d2a8ff;
+  --hl-attr: #79c0ff;
+  --hl-type: #7ee787;
+  --hl-variable: #ffa657;
+  --hl-operator: #ff7b72;
+  --hl-symbol: #79c0ff;
+  --hl-section: #79c0ff;
+  --hl-punctuation: #e6edf3;
 }
 
 /* ===== Base layout ===== */
@@ -528,12 +564,82 @@ body {
   margin-top: 8px;
 }
 
-/* Math before the KaTeX upgrade pass: keep the raw TeX readable. */
-#content div[data-math-style="display"] {
+/* Raw TeX fallback (KaTeX unavailable or malformed): keep it readable. */
+#content div[data-math-style="display"]:not(.math-rendered) {
   font-family: "Cascadia Code", "Consolas", "SF Mono", Menlo, monospace;
   background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 8px 16px;
   overflow-x: auto;
+}
+
+/* ===== Code blocks: chrome + highlight.js token colors ===== */
+.quickmd-codeblock {
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--pre-bg);
+}
+
+.quickmd-codeblock .codebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 10px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.quickmd-codeblock .copybtn {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.quickmd-codeblock .copybtn:hover {
+  color: var(--fg);
+}
+
+.quickmd-codeblock pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+#content .hljs-comment { color: var(--hl-comment); font-style: italic; }
+#content .hljs-keyword,
+#content .hljs-literal,
+#content .hljs-operator { color: var(--hl-keyword); }
+#content .hljs-string { color: var(--hl-string); }
+#content .hljs-number { color: var(--hl-number); }
+#content .hljs-title,
+#content .hljs-built_in { color: var(--hl-title); }
+#content .hljs-attr,
+#content .hljs-attribute { color: var(--hl-attr); }
+#content .hljs-type,
+#content .hljs-class { color: var(--hl-type); }
+#content .hljs-variable { color: var(--hl-variable); }
+#content .hljs-symbol { color: var(--hl-symbol); }
+#content .hljs-section { color: var(--hl-section); font-weight: 600; }
+#content .hljs-punctuation { color: var(--hl-punctuation); }
+#content .hljs-meta { color: var(--hl-keyword); }
+
+/* ===== Math (KaTeX) ===== */
+#content .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+
+#content .katex-error {
+  color: var(--error-fg);
 }
