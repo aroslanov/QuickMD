@@ -164,6 +164,114 @@ body {
   word-break: break-word;
 }
 
+/* ===== Search bar (Task 6) ===== */
+#searchbar {
+  position: fixed;
+  top: 46px;
+  left: 50%;
+  transform: translate(-50%, -12px);
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--topbar-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+#searchbar.open {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#search-input {
+  width: 240px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+#search-input:focus {
+  outline: 1px solid var(--link);
+  border-color: var(--link);
+}
+
+#search-count {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 44px;
+  text-align: center;
+}
+
+#searchbar button {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#searchbar button:hover {
+  border-color: var(--link);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ===== Context menu (Task 7) ===== */
+#ctx-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 120px;
+  padding: 4px;
+  background: var(--topbar-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+#ctx-menu[hidden] {
+  display: none;
+}
+
+#ctx-copy {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#ctx-copy:hover,
+#ctx-copy:focus-visible {
+  background: var(--link);
+  color: #ffffff;
+  outline: none;
+}
+
 /* ===== Markdown typography ===== */
 #content h1,
 #content h2,
@@ -299,8 +407,13 @@ body {
   margin: 24px 0;
 }
 
-/* Search highlight (used by Task 6) */
+/* Search highlight (Task 6) */
 #content mark {
   background: var(--mark-bg);
   color: var(--mark-fg);
+}
+
+#content mark.quickmd-current {
+  outline: 2px solid var(--link);
+  border-radius: 2px;
 }

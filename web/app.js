@@ -51,6 +51,7 @@ function showError(message) {
 }
 
 async function render(path) {
+  clearMatches();
   let payload;
   try {
     payload = await invoke("get_rendered_html", { path: path == null ? null : path });
@@ -72,12 +73,181 @@ async function render(path) {
   if (payload.html && payload.html.trim().length > 0) {
     emptyState.hidden = true;
     content.innerHTML = payload.html;
+    // Keep an active search consistent with a re-rendered document.
+    if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
   } else {
     // No file opened: minimal empty state with a hint.
     content.innerHTML = "";
     emptyState.hidden = false;
   }
 }
+
+// ===== Search (Task 6) =====
+const searchbar = document.getElementById("searchbar");
+const searchInput = document.getElementById("search-input");
+const searchCount = document.getElementById("search-count");
+const searchPrev = document.getElementById("search-prev");
+const searchNext = document.getElementById("search-next");
+const searchClose = document.getElementById("search-close");
+
+let matchElements = [];
+let currentMatchIndex = -1;
+
+function updateSearchCount() {
+  searchCount.textContent = matchElements.length
+    ? `${currentMatchIndex + 1}/${matchElements.length}`
+    : "0/0";
+}
+
+function clearMatches() {
+  for (const mark of Array.from(content.querySelectorAll("mark.quickmd-match"))) {
+    const parent = mark.parentNode;
+    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+    parent.removeChild(mark);
+  }
+  content.normalize();
+  matchElements = [];
+  currentMatchIndex = -1;
+  updateSearchCount();
+}
+
+function applyCurrentMatch(scroll = true) {
+  for (const [i, el] of matchElements.entries()) {
+    el.classList.toggle("quickmd-current", i === currentMatchIndex);
+  }
+  if (scroll && currentMatchIndex >= 0) {
+    matchElements[currentMatchIndex].scrollIntoView({ block: "center" });
+  }
+}
+
+function highlightQuery(query) {
+  clearMatches();
+  const q = query.trim().toLowerCase();
+  if (!q) return;
+  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+  const textNodes = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode);
+  for (const node of textNodes) {
+    const text = node.nodeValue;
+    const lower = text.toLowerCase();
+    let i = lower.indexOf(q);
+    if (i === -1) continue;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    while (i !== -1) {
+      frag.appendChild(document.createTextNode(text.slice(last, i)));
+      const mark = document.createElement("mark");
+      mark.className = "quickmd-match";
+      mark.textContent = text.slice(i, i + q.length);
+      frag.appendChild(mark);
+      matchElements.push(mark);
+      last = i + q.length;
+      i = lower.indexOf(q, last);
+    }
+    frag.appendChild(document.createTextNode(text.slice(last)));
+    node.parentNode.replaceChild(frag, node);
+  }
+  if (matchElements.length) {
+    currentMatchIndex = 0;
+    applyCurrentMatch(false);
+  }
+  updateSearchCount();
+}
+
+function moveMatch(delta) {
+  if (!matchElements.length) return;
+  currentMatchIndex =
+    (currentMatchIndex + delta + matchElements.length) % matchElements.length;
+  applyCurrentMatch();
+  updateSearchCount();
+}
+
+function openSearch() {
+  searchbar.classList.add("open");
+  searchbar.setAttribute("aria-hidden", "false");
+  searchInput.focus();
+  searchInput.select();
+}
+
+function closeSearch() {
+  searchbar.classList.remove("open");
+  searchbar.setAttribute("aria-hidden", "true");
+  searchInput.value = "";
+  clearMatches();
+}
+
+searchInput.addEventListener("input", () => highlightQuery(searchInput.value));
+searchInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    moveMatch(e.shiftKey ? -1 : 1);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closeSearch();
+  }
+});
+searchPrev.addEventListener("click", () => moveMatch(-1));
+searchNext.addEventListener("click", () => moveMatch(1));
+searchClose.addEventListener("click", closeSearch);
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && (e.key === "f" || e.key === "F")) {
+    e.preventDefault();
+    openSearch();
+  } else if (e.key === "Escape" && searchbar.classList.contains("open")) {
+    e.preventDefault();
+    closeSearch();
+  }
+});
+
+// ===== Context menu (Task 7) =====
+const ctxMenu = document.getElementById("ctx-menu");
+const ctxCopy = document.getElementById("ctx-copy");
+
+function hideContextMenu() {
+  ctxMenu.hidden = true;
+}
+
+document.addEventListener("contextmenu", (e) => {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.toString().trim()) {
+    // No selection: leave the native default alone.
+    return;
+  }
+  e.preventDefault();
+  ctxMenu.hidden = false;
+  ctxMenu.style.left = "0px";
+  ctxMenu.style.top = "0px";
+  const mw = ctxMenu.offsetWidth;
+  const mh = ctxMenu.offsetHeight;
+  ctxMenu.style.left =
+    Math.min(Math.max(4, e.clientX), window.innerWidth - mw - 4) + "px";
+  ctxMenu.style.top =
+    Math.min(Math.max(4, e.clientY), window.innerHeight - mh - 4) + "px";
+  ctxCopy.focus();
+});
+
+async function copySelection() {
+  const text = window.getSelection() ? window.getSelection().toString() : "";
+  if (text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (e) {
+      document.execCommand("copy"); // clipboard API may be unavailable in some webview configs
+    }
+  }
+  hideContextMenu();
+}
+
+ctxCopy.addEventListener("click", copySelection);
+document.addEventListener("click", (e) => {
+  if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideContextMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideContextMenu();
+});
+window.addEventListener("blur", hideContextMenu);
+window.addEventListener("resize", hideContextMenu);
 
 themeToggle.addEventListener("click", cycleTheme);
 document.addEventListener("keydown", (e) => {

@@ -12,7 +12,20 @@
       <button id="theme-toggle" type="button" title="Theme" aria-label="Cycle color theme">◐</button>
     </header>
 
+    <div id="searchbar" role="search" aria-label="Find in page" aria-hidden="true">
+      <label class="visually-hidden" for="search-input">Find in page</label>
+      <input id="search-input" type="text" placeholder="Find in page" autocomplete="off" spellcheck="false" />
+      <span id="search-count" aria-live="polite">0/0</span>
+      <button id="search-prev" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button>
+      <button id="search-next" type="button" title="Next match (Enter)" aria-label="Next match">↓</button>
+      <button id="search-close" type="button" title="Close (Esc)" aria-label="Close search">✕</button>
+    </div>
+
     <main id="content" tabindex="0"></main>
+
+    <div id="ctx-menu" role="menu" aria-label="Context menu" hidden>
+      <button id="ctx-copy" role="menuitem" type="button">Copy</button>
+    </div>
 
     <div id="empty-state" hidden>
       <p><strong>QuickMD</strong></p>
