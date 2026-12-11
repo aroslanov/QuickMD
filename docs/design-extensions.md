@@ -37,6 +37,7 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
   Windows gotchas (verified in P2): `canonicalize` yields `\\?\`-prefixed backslash paths that must be stripped; and WebView2 only routes custom schemes via wry's workaround, so emitted URLs are `http://quickmd-asset.localhost/<pct-encoded>` and wry reverts them to `quickmd-asset://localhost/…` before the handler sees them.
 - **IPC surface**: unchanged (`core:default` + own commands). Page scripts can only come from `'self'` under CSP, and sanitized documents cannot inject scripts, so the global Tauri bridge stays acceptable. Residual risk documented.
 - **Resource limits**: source > 10 MB → refuse with in-window error; math input per span capped (20 kB) → raw text on overflow; mermaid blocks > 50 per document render the first 50 with a note; images capped by CSS `max-width` + `loading="lazy"`.
+- **Build tracking**: tauri-build only emits `rerun-if-changed` for `tauri.conf.json` and `capabilities/`; `build.rs` now also emits it for `../web`, otherwise frontend edits are silently not re-embedded into release builds (cost several debugging cycles in P4).
 
 ## 5. Renderer registry (frontend)
 
@@ -46,8 +47,8 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 
 - **Highlighting**: highlight.js (BSD-3), curated grammar bundle plus small custom grammars for WGSL/CUDA where missing. Copy button + language label per block; optional line numbers (CSS counters, off by default); horizontal scroll for long lines; original text untouched.
 - **Math**: KaTeX (MIT), lazily loaded. DOM walk finds `$…$`, `$$…$$`, `\(…\)`, `\[…\]` outside `pre/code`; currency-safe heuristic (non-space at delimiters, closing `$` not followed by a digit). `throwOnError:false` → malformed expressions render as raw source in an error style. Theme colors via CSS variables.
-- **Mermaid**: vendored bundle, lazy. Theme mapped to app theme; source toggle, copy source, SVG/PNG export; errors fall back to the source view with a message.
-- **Graphviz**: `dot`/`graphviz` fences via a bundled WASM/asm.js Graphviz (viz.js vs @hpcc-js/wasm decided at integration by size and fidelity); same diagram UX as Mermaid.
+- **Mermaid**: vendored bundle (10.9 UMD, single file), lazy. Theme mapped to app theme; source toggle, copy source, SVG/PNG export, zoom/pan lightbox; errors fall back to the source view with a message. The app CSP (`style-src 'self'`) drops parser-inserted style attributes and `<style>` blocks, which would strip mermaid's sizing and theme fills; `renderers.js` re-applies them through CSSOM and `adoptedStyleSheets` (CSP permits those — they are not markup-inserted styles). Verified in a browser harness with the same CSP: diagram renders 43x215 instead of stretching to 1187x5996.
+- **Graphviz**: `dot`/`graphviz` fences via viz.js 2.1.2 (asm.js Graphviz 2.40.1). Chose viz.js core + `full.render.js` (~1.9 MB) over @hpcc-js/wasm: same fidelity, one less moving part, and the core/full split must be loaded in that order (full.render.js only patches an existing `window.Viz`). Same diagram UX as Mermaid; dark theme inverts the black-on-white SVG.
 - **Alerts / callouts**: DOM transform of blockquotes starting `[!NOTE]…` and Obsidian `[!type]` with custom title and `+`/`-` collapsible body (rendered as `details`).
 - **Definition lists / sup / sub / emoji / wiki links**: comrak extensions where they exist; otherwise narrow, escape-aware DOM post-processing (never regex over whole documents).
 - **Front matter**: YAML/TOML block at document start detected in Rust, surfaced as a collapsible metadata table field on the payload.
@@ -64,7 +65,7 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 | P1 | This design | done |
 | P2 | Security: sanitizer, link policy, remote gate, asset scope, limits; comrak extensions, images, extended CSS | done (36 unit tests; both themes verified visually) |
 | P3 | Highlighting (lazy grammars) + math (KaTeX) + renderer registry | done (vendored hljs 11 + KaTeX 0.16; custom grammars for toml/batch/hlsl/wgsl; cuda→cpp; both themes verified) |
-| P4 | Mermaid + Graphviz + registry | planned |
+| P4 | Mermaid + Graphviz + registry | done (mermaid 10.9 UMD + viz.js 2.1.2 asm.js; CSP-safe inline-style re-application via CSSOM/adoptedStyleSheets; both themes verified) |
 | P5 | Secondary formats (csv/tsv/wavedrom; rest deferred) | planned |
 | P6 | Viewer improvements | planned |
 | P7 | Showcase + hostile fixtures + test suite | planned |

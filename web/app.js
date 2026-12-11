@@ -40,6 +40,7 @@ async function cycleTheme() {
   // whenever system's appearance matches the current one (dark OS + dark).
   theme = effectiveTheme() === "dark" ? "light" : "dark";
   applyTheme();
+  QuickRenderers.retheme();
   try {
     await invoke("set_theme", { theme });
   } catch (e) {
@@ -292,6 +293,7 @@ document.addEventListener(
   (e) => {
     const a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
+    if (a.hasAttribute("download")) return; // renderer export buttons
     const href = a.getAttribute("href") || "";
     if (/^(https?:|mailto:)/i.test(href)) {
       e.preventDefault();

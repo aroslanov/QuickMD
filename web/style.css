@@ -633,6 +633,110 @@ body {
 #content .hljs-punctuation { color: var(--hl-punctuation); }
 #content .hljs-meta { color: var(--hl-keyword); }
 
+/* ===== Diagrams (Mermaid / Graphviz) ===== */
+.quickmd-diagram {
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--pre-bg);
+}
+
+.quickmd-diagram .codebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 10px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.quickmd-diagram .diagram-btns button,
+.quickmd-codeblock .copybtn {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 8px;
+  margin-left: 4px;
+  cursor: pointer;
+}
+
+.quickmd-diagram .diagram-btns button:hover,
+.quickmd-codeblock .copybtn:hover {
+  color: var(--fg);
+}
+
+.quickmd-diagram .diagram-view {
+  padding: 12px;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.quickmd-diagram .diagram-view svg {
+  max-width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
+/* Graphviz SVGs are black-on-white; invert for the dark theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .quickmd-diagram[data-kind="graphviz"] .diagram-view svg {
+    filter: invert(0.92) hue-rotate(180deg);
+  }
+}
+:root[data-theme="dark"] .quickmd-diagram[data-kind="graphviz"] .diagram-view svg {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+.quickmd-diagram .diagram-source {
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow-x: auto;
+}
+
+.diagram-error {
+  color: var(--error-fg);
+  padding: 8px;
+}
+
+.diagram-note {
+  color: var(--muted);
+  font-size: 0.85em;
+  margin: 0 0 16px;
+}
+
+/* Lightbox: zoom/pan overlay for diagrams. */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.lightbox-inner {
+  max-width: 95vw;
+  max-height: 95vh;
+  transform-origin: center center;
+}
+
+.lightbox-inner svg {
+  max-width: 95vw;
+  max-height: 95vh;
+  height: auto;
+}
+
 /* ===== Math (KaTeX) ===== */
 #content .katex-display {
   overflow-x: auto;

@@ -129,6 +129,15 @@ if ($true) { Write-Host "Hi" }
 ```mermaid
 graph TD;
     A-->B;
+    B-->C;
+```
+
+```dot
+digraph G {
+    rankdir=LR;
+    a -> b -> c;
+    b -> d;
+}
 ```
 
 ## Hostile input (must be inert)
