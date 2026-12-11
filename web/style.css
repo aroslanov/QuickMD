@@ -310,6 +310,7 @@ body {
   pointer-events: auto;
 }
 
+#ctx-open,
 #ctx-copy {
   display: block;
   width: 100%;
@@ -323,11 +324,18 @@ body {
   cursor: pointer;
 }
 
+#ctx-open:hover,
 #ctx-copy:hover,
+#ctx-open:focus-visible,
 #ctx-copy:focus-visible {
   background: var(--link);
   color: #ffffff;
   outline: none;
+}
+
+#ctx-menu button[disabled] {
+  opacity: 0.45;
+  cursor: default;
 }
 
 /* ===== Markdown typography ===== */

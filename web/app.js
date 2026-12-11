@@ -217,6 +217,7 @@ document.addEventListener("keydown", (e) => {
 
 // ===== Context menu (Task 7) =====
 const ctxMenu = document.getElementById("ctx-menu");
+const ctxOpen = document.getElementById("ctx-open");
 const ctxCopy = document.getElementById("ctx-copy");
 
 function hideContextMenu() {
@@ -224,12 +225,12 @@ function hideContextMenu() {
 }
 
 document.addEventListener("contextmenu", (e) => {
-  const selection = window.getSelection();
-  if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-    // No selection: leave the native default alone.
-    return;
-  }
+  // The menu replaces the native one everywhere: "Open" (picker -> new
+  // instance) must be reachable without selecting text first.
   e.preventDefault();
+  const selection = window.getSelection();
+  const hasSel = !!selection && !selection.isCollapsed && !!selection.toString().trim();
+  ctxCopy.disabled = !hasSel;
   ctxMenu.classList.add("open");
   ctxMenu.style.left = "0px";
   ctxMenu.style.top = "0px";
@@ -239,7 +240,14 @@ document.addEventListener("contextmenu", (e) => {
     Math.min(Math.max(4, e.clientX), window.innerWidth - mw - 4) + "px";
   ctxMenu.style.top =
     Math.min(Math.max(4, e.clientY), window.innerHeight - mh - 4) + "px";
-  ctxCopy.focus();
+  (hasSel ? ctxCopy : ctxOpen).focus();
+});
+
+// Open = native picker; the picked document opens in a separate QuickMD
+// instance so the current window keeps its place.
+ctxOpen.addEventListener("click", () => {
+  hideContextMenu();
+  invoke("open_dialog_new_instance").catch((err) => console.error(err));
 });
 
 async function copySelection() {
@@ -283,11 +291,11 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   });
 }
 
-// ===== External links (security) =====
-// Sanitized documents can still contain http(s)/mailto anchors; open them in
-// the system browser instead of navigating the webview. Every other href
-// (relative paths, data:, file:, …) is blocked: document content must never
-// navigate the webview. In-page fragments (#fn-…, #headings) keep working.
+// ===== Links (security) =====
+// The webview never navigates. http(s)/mailto anchors go to the system
+// browser; every other non-fragment href goes to the OS default handler for
+// the target (open_link), user-initiated only — the sanitizer already strips
+// javascript: URLs and hostile markup. In-page fragments keep working.
 document.addEventListener(
   "click",
   (e) => {
@@ -300,6 +308,7 @@ document.addEventListener(
       invoke("open_external", { url: href }).catch((err) => console.error(err));
     } else if (!href.startsWith("#")) {
       e.preventDefault();
+      invoke("open_link", { href }).catch((err) => console.error(err));
     }
   },
   true

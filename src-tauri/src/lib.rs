@@ -12,6 +12,8 @@ use tauri::{Manager, PhysicalPosition, PhysicalSize};
 pub struct AppState {
     pub config: Mutex<config::Config>,
     pub initial_file: Mutex<Option<PathBuf>>,
+    /// Document currently rendered, so relative links resolve against its folder.
+    pub current_file: Mutex<Option<PathBuf>>,
     pub last_save: Mutex<Option<Instant>>,
 }
 
@@ -40,6 +42,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
         };
     };
     if let Ok(src) = markdown::read_source(&file) {
+        *state.current_file.lock().unwrap() = Some(file.clone());
         if src.len() > markdown::MAX_SOURCE_BYTES {
             return RenderPayload {
                 html: String::new(),
@@ -185,10 +188,13 @@ fn mime_for(path: &std::path::Path) -> &'static str {
     }
 }
 
-/// Open the native file picker (starting in the last opened folder) and push
-/// the chosen path to the frontend as a `quickmd://file-picked` event.
-#[tauri::command]
-fn pick_md_file(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+/// Run the native Markdown picker (starting in the last opened folder);
+/// `on_pick` receives the chosen path string.
+fn md_picker(
+    app: tauri::AppHandle,
+    state: &tauri::State<'_, AppState>,
+    on_pick: impl Fn(String) + Send + 'static,
+) {
     use tauri_plugin_dialog::DialogExt;
     let dir = state.config.lock().unwrap().last_folder.clone();
     let mut builder = app
@@ -200,14 +206,33 @@ fn pick_md_file(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
         builder = builder.set_directory(dir);
     }
     builder.pick_file(move |file| {
-        let path = file
+        if let Some(p) = file
             .as_ref()
             .and_then(|f| f.as_path())
-            .map(|p| p.to_string_lossy().into_owned());
-        if let Some(p) = path {
-            use tauri::Emitter;
-            let _ = app.emit("quickmd://file-picked", p);
+            .map(|p| p.to_string_lossy().into_owned())
+        {
+            on_pick(p);
         }
+    });
+}
+
+/// Open the native file picker and push the chosen path to the frontend as a
+/// `quickmd://file-picked` event (same window renders it).
+#[tauri::command]
+fn pick_md_file(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    md_picker(app.clone(), &state, move |p| {
+        use tauri::Emitter;
+        let _ = app.emit("quickmd://file-picked", p);
+    });
+}
+
+/// Open the native file picker; the chosen document opens in a separate
+/// QuickMD process so this window keeps its place.
+#[tauri::command]
+fn open_dialog_new_instance(app: tauri::AppHandle, state: tauri::State<'_, AppState>) {
+    md_picker(app.clone(), &state, |p| {
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mdview.exe"));
+        let _ = std::process::Command::new(exe).arg(p).spawn();
     });
 }
 
@@ -224,6 +249,66 @@ fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
     }
     app.opener()
         .open_url(url, None::<String>)
+        .map_err(|e| e.to_string())
+}
+
+/// Classify an embedded link href. Returns the local path for file links
+/// (relative to `base`, the current document's folder) or `None` for fragments
+/// and anything with a non-file scheme (javascript:, data:, vbscript:, …).
+/// A single letter followed by `:` is a Windows drive, not a scheme.
+fn resolve_local(href: &str, base: Option<&std::path::Path>) -> Option<PathBuf> {
+    if href.is_empty() || href.starts_with('#') {
+        return None;
+    }
+    if let Some(rest) = href.strip_prefix("file://") {
+        let mut decoded = percent_encoding::percent_decode_str(rest)
+            .decode_utf8_lossy()
+            .into_owned();
+        // file:///C:/x decodes to "/C:/x": drop the leading slash before a
+        // drive letter so the path is drive-absolute.
+        let b = decoded.as_bytes();
+        if b.len() >= 3 && b[0] == b'/' && b[2] == b':' && b[1].is_ascii_alphabetic() {
+            decoded.remove(0);
+        }
+        return Some(PathBuf::from(decoded));
+    }
+    let b = href.as_bytes();
+    if b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic() {
+        return Some(PathBuf::from(href)); // C:\… or C:/…
+    }
+    if let Some((scheme, _)) = href.split_once(':') {
+        let looks_like_scheme = scheme.len() > 1
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.');
+        if looks_like_scheme {
+            return None;
+        }
+    }
+    let cand = PathBuf::from(href);
+    if cand.is_absolute() {
+        Some(cand)
+    } else {
+        Some(base?.join(cand))
+    }
+}
+
+/// Open an embedded link with the OS default handler (user-initiated click
+/// only): http(s)/mailto go to the browser, local paths to whatever the shell
+/// associates with them. The webview itself never navigates.
+#[tauri::command]
+fn open_link(app: tauri::AppHandle, state: tauri::State<'_, AppState>, href: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if href.starts_with("http://") || href.starts_with("https://") || href.starts_with("mailto:") {
+        return app
+            .opener()
+            .open_url(href, None::<String>)
+            .map_err(|e| e.to_string());
+    }
+    let base = state.current_file.lock().unwrap().clone();
+    let path = resolve_local(&href, base.as_deref()).ok_or_else(|| "unsupported link".to_string())?;
+    app.opener()
+        .open_path(path.to_string_lossy().into_owned(), None::<String>)
         .map_err(|e| e.to_string())
 }
 
@@ -362,6 +447,7 @@ pub fn run() {
         .manage(AppState {
             config: Mutex::new(cfg),
             initial_file: Mutex::new(initial_file),
+            current_file: Mutex::new(None),
             last_save: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
@@ -369,7 +455,9 @@ pub fn run() {
             get_theme,
             set_theme,
             pick_md_file,
-            open_external
+            open_dialog_new_instance,
+            open_external,
+            open_link
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -448,6 +536,36 @@ mod tests {
         assert!(local.contains("data:image/png;base64,AA"), "data uri dropped");
         let remote = rewrite_images(html, Some(&dir), true);
         assert!(remote.contains("https://x/y.png"), "remote not passed when enabled");
+    }
+
+    #[test]
+    fn resolve_local_classifies_links() {
+        let base = Some(PathBuf::from("C:\\docs\\notes"));
+        // relative joins against the document folder
+        assert_eq!(
+            resolve_local("other.md", base.as_deref()),
+            Some(PathBuf::from("C:\\docs\\notes\\other.md"))
+        );
+        assert_eq!(
+            resolve_local("img/pic.png", base.as_deref()),
+            Some(PathBuf::from("C:\\docs\\notes\\img\\pic.png"))
+        );
+        // windows drive-absolute paths are paths, not schemes
+        assert_eq!(
+            resolve_local("D:\\other.md", base.as_deref()),
+            Some(PathBuf::from("D:\\other.md"))
+        );
+        // file:// decodes
+        assert_eq!(
+            resolve_local("file:///C:/a%20b.md", base.as_deref()),
+            Some(PathBuf::from("C:/a b.md"))
+        );
+        // fragments and non-file schemes never open
+        assert_eq!(resolve_local("#fn-1", base.as_deref()), None);
+        assert_eq!(resolve_local("javascript:alert(1)", base.as_deref()), None);
+        assert_eq!(resolve_local("data:text/html,x", base.as_deref()), None);
+        // relative without a base is unresolvable
+        assert_eq!(resolve_local("other.md", None), None);
     }
 
     #[test]
