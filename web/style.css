@@ -246,10 +246,16 @@ body {
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  /* opacity toggle, not [hidden]: WebView2 never repaints elements that were
+     display:none at load (same pattern as #searchbar) */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
 }
 
-#ctx-menu[hidden] {
-  display: none;
+#ctx-menu.open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 #ctx-copy {

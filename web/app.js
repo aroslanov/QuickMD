@@ -205,7 +205,7 @@ const ctxMenu = document.getElementById("ctx-menu");
 const ctxCopy = document.getElementById("ctx-copy");
 
 function hideContextMenu() {
-  ctxMenu.hidden = true;
+  ctxMenu.classList.remove("open");
 }
 
 document.addEventListener("contextmenu", (e) => {
@@ -215,7 +215,7 @@ document.addEventListener("contextmenu", (e) => {
     return;
   }
   e.preventDefault();
-  ctxMenu.hidden = false;
+  ctxMenu.classList.add("open");
   ctxMenu.style.left = "0px";
   ctxMenu.style.top = "0px";
   const mw = ctxMenu.offsetWidth;
@@ -241,7 +241,9 @@ async function copySelection() {
 
 ctxCopy.addEventListener("click", copySelection);
 document.addEventListener("click", (e) => {
-  if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideContextMenu();
+  if (ctxMenu.classList.contains("open") && !ctxMenu.contains(e.target)) {
+    hideContextMenu();
+  }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideContextMenu();
