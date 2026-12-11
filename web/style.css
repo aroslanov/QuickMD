@@ -157,7 +157,7 @@ body {
   white-space: nowrap;
 }
 
-#theme-toggle {
+#topbar button {
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--fg);
@@ -169,8 +169,13 @@ body {
   cursor: pointer;
 }
 
-#theme-toggle:hover {
+#topbar button:hover {
   border-color: var(--link);
+}
+
+#topbar button.active {
+  border-color: var(--link);
+  color: var(--link);
 }
 
 #content {
@@ -754,4 +759,79 @@ body {
 
 #content .katex-error {
   color: var(--error-fg);
+}
+
+/* ===== Viewer extras: TOC, raw view, print (P6) ===== */
+#toc {
+  position: fixed;
+  top: 40px;
+  left: 0;
+  bottom: 0;
+  width: 280px;
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--topbar-bg);
+  border-right: 1px solid var(--topbar-border);
+  z-index: 15;
+}
+
+#toc[hidden] {
+  display: none;
+}
+
+#toc-list a {
+  display: block;
+  padding: 4px 8px;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 13px;
+  line-height: 1.4;
+  border-radius: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#toc-list a:hover {
+  background: var(--code-bg);
+  color: var(--link);
+}
+
+.raw-source {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+@media print {
+  #topbar,
+  #searchbar,
+  #toc,
+  #ctx-menu,
+  #empty-state {
+    display: none !important;
+  }
+
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+  }
+
+  body {
+    display: block;
+  }
+
+  #content {
+    overflow: visible;
+    height: auto;
+    padding: 0;
+    zoom: 1 !important;
+  }
 }

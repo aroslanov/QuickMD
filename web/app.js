@@ -56,8 +56,14 @@ function showError(message) {
   content.appendChild(box);
 }
 
+// Document state for the viewer extras: raw view, TOC, reload, export.
+let lastLoadedPath = null; // null → backend falls back to the CLI argument
+let docSource = ""; // original Markdown (raw view / copy / export)
+let renderedHtml = ""; // last rendered payload (restore after raw view)
+
 async function render(path) {
   clearMatches();
+  lastLoadedPath = path;
   let payload;
   try {
     payload = await invoke("get_rendered_html", { path: path == null ? null : path });
@@ -69,33 +75,236 @@ async function render(path) {
   const title = payload.title || "QuickMD";
   document.title = title;
   docTitle.textContent = title === "QuickMD" ? "" : title;
+  docSource = payload.source || "";
 
   if (payload.error) {
+    renderedHtml = "";
     emptyState.hidden = true;
     content.hidden = false;
     showError(payload.error);
+    buildToc();
     return;
   }
 
   if (payload.html && payload.html.trim().length > 0) {
+    renderedHtml = payload.html;
     emptyState.hidden = true;
     content.hidden = false;
-    content.innerHTML = payload.html;
+    if (rawOn) {
+      setRaw(true); // stay in raw view across reloads
+    } else {
+      content.innerHTML = payload.html;
+    }
     // Keep an active search consistent with a re-rendered document.
     if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
     // Lazy renderers (highlighting, math) upgrade the document asynchronously;
     // the render token inside guarantees stale results cannot paint.
     QuickRenderers.upgrade(content).then(() => {
       if (searchbar.classList.contains("open")) highlightQuery(searchInput.value);
+      buildToc();
     });
+    buildToc();
   } else {
     // No file opened: minimal empty state with a hint; clicking it opens the
     // native file picker.
+    renderedHtml = "";
     content.hidden = true;
     content.innerHTML = "";
     emptyState.hidden = false;
+    buildToc();
   }
 }
+
+// ===== Viewer extras: TOC, raw view, zoom, export, live reload =====
+const toc = document.getElementById("toc");
+const tocList = document.getElementById("toc-list");
+const tocToggle = document.getElementById("toc-toggle");
+const rawToggle = document.getElementById("raw-toggle");
+const exportBtn = document.getElementById("export-btn");
+let tocOpen = false;
+let rawOn = false;
+let zoomLevel = 1;
+
+function buildToc() {
+  tocList.innerHTML = "";
+  const heads = rawOn
+    ? []
+    : Array.from(content.querySelectorAll("h1,h2,h3,h4,h5,h6")).filter((h) => h.id);
+  toc.hidden = !tocOpen || heads.length === 0;
+  for (const h of heads) {
+    const a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent.trim() || h.id;
+    a.style.paddingLeft = 8 + (Number(h.tagName[1]) - 1) * 14 + "px";
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      h.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    tocList.appendChild(a);
+  }
+}
+
+tocToggle.addEventListener("click", () => {
+  tocOpen = !tocOpen;
+  buildToc();
+});
+
+function setRaw(on) {
+  if (on && !docSource) return;
+  rawOn = on;
+  rawToggle.classList.toggle("active", on);
+  rawToggle.title = on ? "Show rendered document" : "Show raw Markdown";
+  if (on) {
+    content.innerHTML = "";
+    const pre = document.createElement("pre");
+    pre.className = "raw-source";
+    pre.textContent = docSource;
+    content.appendChild(pre);
+    clearMatches();
+  } else {
+    content.innerHTML = renderedHtml;
+    QuickRenderers.upgrade(content);
+  }
+  buildToc();
+}
+
+rawToggle.addEventListener("click", () => setRaw(!rawOn));
+
+function applyZoom(delta) {
+  zoomLevel = delta === 0 ? 1 : Math.min(3, Math.max(0.5, +(zoomLevel + delta).toFixed(2)));
+  content.style.zoom = zoomLevel === 1 ? "" : String(zoomLevel);
+}
+
+function reloadDoc() {
+  render(lastLoadedPath);
+}
+
+// Live reload: the backend polls the file's mtime and emits `md-changed`;
+// re-render after a short debounce (editors flush in bursts) and restore the
+// scroll position proportionally.
+let reloadTimer = null;
+if (window.__TAURI__ && window.__TAURI__.event) {
+  window.__TAURI__.event.listen("md-changed", () => {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      const max = content.scrollHeight - content.clientHeight;
+      const ratio = max > 0 ? content.scrollTop / max : 0;
+      render(lastLoadedPath).then(() => {
+        const max2 = content.scrollHeight - content.clientHeight;
+        if (max2 > 0) content.scrollTop = ratio * max2;
+      });
+    }, 300);
+  });
+}
+
+// ===== Export: standalone HTML (CSS + KaTeX fonts + local images inlined) =====
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+async function exportHtml() {
+  if (!docSource) return;
+  try {
+    const [appCss, katexCss] = await Promise.all([
+      fetch("style.css").then((r) => r.text()),
+      fetch("vendor/katex/katex.min.css").then((r) => r.text()),
+    ]);
+    // Inline the KaTeX fonts referenced by its CSS so the export needs
+    // nothing. The vendored set ships woff2 only; src entries for other
+    // formats are dropped so the export has no dangling urls.
+    let fontsCss = katexCss;
+    const refs = Array.from(new Set(katexCss.match(/url\((["']?)[^)"']+\1\)/g) || []));
+    for (const ref of refs) {
+      const m = ref.match(/url\((["']?)([^)"']+)\1\)/);
+      if (!m || !m[2].endsWith(".woff2")) continue;
+      const resp = await fetch("vendor/katex/" + m[2]);
+      if (!resp.ok) continue;
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      fontsCss = fontsCss.split(ref).join("url(data:font/woff2;base64," + bytesToBase64(buf) + ")");
+    }
+    fontsCss = fontsCss.replace(/,\s*url\([^)]*\)\s*format\("(?:woff|ttf)"\)/g, "");
+    const clone = content.cloneNode(true);
+    clone.querySelectorAll(".diagram-btns, .copybtn").forEach((n) => n.remove());
+    // Swap scoped-asset images for inline data URIs (backend enforces scope).
+    for (const img of Array.from(clone.querySelectorAll("img"))) {
+      const src = img.getAttribute("src") || "";
+      const m =
+        src.match(/^https?:\/\/quickmd-asset\.localhost\/(.*)$/) ||
+        src.match(/^quickmd-asset:\/\/localhost\/(.*)$/);
+      if (!m) continue;
+      try {
+        const asset = await invoke("read_asset", { path: decodeURIComponent(m[1]) });
+        img.setAttribute("src", "data:" + asset.mime + ";base64," + bytesToBase64(new Uint8Array(asset.bytes)));
+      } catch (e) {
+        console.warn("export: asset not inlined", e);
+      }
+    }
+    const themeAttr = effectiveTheme() === "dark" ? ' data-theme="dark"' : "";
+    const name = (docTitle.textContent || "document").replace(/[\\/:*?"<>|]/g, "_");
+    const doc =
+      '<!doctype html>\n<html lang="en"' + themeAttr + '>\n<head>\n<meta charset="utf-8">\n' +
+      "<title>" + (docTitle.textContent || "QuickMD").replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</title>\n" +
+      "<style>\n" + appCss + "\n" + fontsCss + "\n</style>\n</head>\n<body>\n" +
+      '<main id="content">' + clone.innerHTML + "</main>\n</body>\n</html>";
+    const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name + ".html";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) {
+    console.error("export failed", e);
+  }
+}
+
+exportBtn.addEventListener("click", exportHtml);
+
+// Viewer keyboard shortcuts (Ctrl+F / Esc / Ctrl+T live near their features).
+document.addEventListener("keydown", (e) => {
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+  if (!e.ctrlKey) {
+    if (e.key === "F5") {
+      e.preventDefault();
+      reloadDoc();
+    } else if (e.key === "Home") {
+      content.scrollTop = 0;
+    } else if (e.key === "End") {
+      content.scrollTop = content.scrollHeight;
+    }
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "o") {
+    e.preventDefault();
+    invoke("open_dialog_new_instance").catch((err) => console.error(err));
+  } else if (k === "r") {
+    e.preventDefault();
+    reloadDoc();
+  } else if (k === "p") {
+    e.preventDefault();
+    window.print();
+  } else if (k === "home") {
+    e.preventDefault();
+    content.scrollTop = 0;
+  } else if (k === "end") {
+    e.preventDefault();
+    content.scrollTop = content.scrollHeight;
+  } else if (k === "=" || k === "+") {
+    e.preventDefault();
+    applyZoom(0.1);
+  } else if (k === "-") {
+    e.preventDefault();
+    applyZoom(-0.1);
+  } else if (k === "0") {
+    e.preventDefault();
+    applyZoom(0);
+  }
+});
 
 // ===== Search (Task 6) =====
 const searchbar = document.getElementById("searchbar");
@@ -219,6 +428,9 @@ document.addEventListener("keydown", (e) => {
 const ctxMenu = document.getElementById("ctx-menu");
 const ctxOpen = document.getElementById("ctx-open");
 const ctxCopy = document.getElementById("ctx-copy");
+const ctxCopyHtml = document.getElementById("ctx-copy-html");
+const ctxCopyMd = document.getElementById("ctx-copy-md");
+const ctxExport = document.getElementById("ctx-export");
 
 function hideContextMenu() {
   ctxMenu.classList.remove("open");
@@ -231,6 +443,9 @@ document.addEventListener("contextmenu", (e) => {
   const selection = window.getSelection();
   const hasSel = !!selection && !selection.isCollapsed && !!selection.toString().trim();
   ctxCopy.disabled = !hasSel;
+  ctxCopyHtml.disabled = !content.innerHTML.trim() || rawOn;
+  ctxCopyMd.disabled = !docSource;
+  ctxExport.disabled = !docSource;
   ctxMenu.classList.add("open");
   ctxMenu.style.left = "0px";
   ctxMenu.style.top = "0px";
@@ -263,6 +478,28 @@ async function copySelection() {
 }
 
 ctxCopy.addEventListener("click", copySelection);
+
+async function copyString(text) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  hideContextMenu();
+}
+
+ctxCopyHtml.addEventListener("click", () => copyString(content.innerHTML));
+ctxCopyMd.addEventListener("click", () => copyString(docSource));
+ctxExport.addEventListener("click", () => {
+  hideContextMenu();
+  exportHtml();
+});
 document.addEventListener("click", (e) => {
   if (ctxMenu.classList.contains("open") && !ctxMenu.contains(e.target)) {
     hideContextMenu();

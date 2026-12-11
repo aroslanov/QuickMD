@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-use tauri::{Manager, PhysicalPosition, PhysicalSize};
+use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize};
 
 /// Shared application state, owned by Tauri and accessed via `State`.
 pub struct AppState {
@@ -17,11 +17,14 @@ pub struct AppState {
     pub last_save: Mutex<Option<Instant>>,
 }
 
-/// Payload returned to the frontend by `get_rendered_html`.
+/// Payload returned to the frontend by `get_rendered_html`. `source` carries
+/// the original Markdown (empty on error) for the raw view, "copy as Markdown"
+/// and standalone export.
 #[derive(serde::Serialize)]
 pub struct RenderPayload {
     pub html: String,
     pub title: String,
+    pub source: String,
     pub error: Option<String>,
 }
 
@@ -38,6 +41,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
         return RenderPayload {
             html: String::new(),
             title: "QuickMD".into(),
+            source: String::new(),
             error: None,
         };
     };
@@ -47,6 +51,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
             return RenderPayload {
                 html: String::new(),
                 title: "QuickMD".into(),
+                source: String::new(),
                 error: Some(format!(
                     "document exceeds the {} MB rendering limit",
                     markdown::MAX_SOURCE_BYTES / (1024 * 1024)
@@ -71,6 +76,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
             .unwrap_or_else(|| "QuickMD".into());
         let mut html = markdown::render(&body);
         html = markdown::sanitize(&markdown::prepare(&html));
+        html = markdown::heading_ids(&html);
         html = rewrite_images(&html, file.parent(), allow_remote);
         if let Some(raw) = front_matter {
             html.insert_str(0, &markdown::front_matter_html(&raw));
@@ -78,6 +84,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
         return RenderPayload {
             html,
             title,
+            source: src,
             error: None,
         };
     }
@@ -85,6 +92,7 @@ fn get_rendered_html(path: Option<String>, state: tauri::State<'_, AppState>) ->
     RenderPayload {
         html: String::new(),
         title: "QuickMD".into(),
+        source: String::new(),
         error: Some(e),
     }
 }
@@ -234,6 +242,41 @@ fn open_dialog_new_instance(app: tauri::AppHandle, state: tauri::State<'_, AppSt
         let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mdview.exe"));
         let _ = std::process::Command::new(exe).arg(p).spawn();
     });
+}
+
+/// Read a document-local asset (image etc.) for standalone HTML export.
+/// Scoped to the current document's folder — the same boundary the
+/// `quickmd-asset` protocol enforces — so a hostile document cannot use the
+/// export path to read arbitrary files.
+#[tauri::command]
+fn read_asset(path: String, state: tauri::State<'_, AppState>) -> Result<AssetData, String> {
+    let doc = state.current_file.lock().unwrap().clone();
+    let Some(dir) = doc.as_deref().and_then(|d| d.parent()) else {
+        return Err("no document open".into());
+    };
+    let canon = resolve_scoped_asset(&path, dir)?;
+    let bytes = std::fs::read(&canon).map_err(|e| e.to_string())?;
+    Ok(AssetData {
+        mime: mime_for(&canon).to_string(),
+        bytes,
+    })
+}
+
+#[derive(serde::Serialize)]
+struct AssetData {
+    mime: String,
+    bytes: Vec<u8>,
+}
+
+/// Canonicalized asset path, refused unless it stays inside the document's
+/// folder (same boundary as the `quickmd-asset` protocol).
+fn resolve_scoped_asset(path: &str, doc_dir: &std::path::Path) -> Result<PathBuf, String> {
+    let canon = std::fs::canonicalize(PathBuf::from(path)).map_err(|e| e.to_string())?;
+    let dir_canon = std::fs::canonicalize(doc_dir).map_err(|e| e.to_string())?;
+    if !canon.starts_with(&dir_canon) {
+        return Err("path outside the document folder".into());
+    }
+    Ok(canon)
 }
 
 /// Open an external link in the system browser (frontend intercepts anchor
@@ -457,7 +500,8 @@ pub fn run() {
             pick_md_file,
             open_dialog_new_instance,
             open_external,
-            open_link
+            open_link,
+            read_asset
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -504,6 +548,43 @@ pub fn run() {
                     };
                     if save {
                         persist_window_state(&h2);
+                    }
+                });
+
+                // Live reload: poll the open document's mtime (cheap, no
+                // watcher dependency); on change notify the frontend, which
+                // re-renders and restores the scroll position.
+                let hw = handle.clone();
+                std::thread::spawn(move || {
+                    let mut last: Option<(PathBuf, std::time::SystemTime)> = None;
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(800));
+                        let cur = hw
+                            .state::<AppState>()
+                            .current_file
+                            .lock()
+                            .unwrap()
+                            .clone();
+                        let Some(file) = cur else { continue };
+                        let Ok(mtime) =
+                            std::fs::metadata(&file).and_then(|m| m.modified())
+                        else {
+                            continue;
+                        };
+                        match &last {
+                            // Different file: the frontend opened it itself and
+                            // already rendered — just re-arm the watcher.
+                            Some((prev, _)) if *prev != file => {
+                                last = Some((file, mtime));
+                            }
+                            // Same file, first sighting: nothing changed yet.
+                            None => last = Some((file, mtime)),
+                            Some((_, prev_mtime)) if *prev_mtime == mtime => {}
+                            Some(_) => {
+                                let _ = hw.emit_to("main", "md-changed", ());
+                                last = Some((file, mtime));
+                            }
+                        }
                     }
                 });
             }
@@ -566,6 +647,31 @@ mod tests {
         assert_eq!(resolve_local("data:text/html,x", base.as_deref()), None);
         // relative without a base is unresolvable
         assert_eq!(resolve_local("other.md", None), None);
+    }
+
+    #[test]
+    fn read_asset_is_scoped_to_the_document_folder() {
+        let dir = std::env::temp_dir().join("quickmd_asset_scope");
+        let _ = std::fs::create_dir_all(dir.join("sub"));
+        std::fs::write(dir.join("sub").join("ok.png"), b"x").unwrap();
+        let target = dir.join("sub").join("ok.png");
+        let inside = resolve_scoped_asset(&target.to_string_lossy(), &dir);
+        assert!(inside.is_ok(), "{inside:?} target={:?}", target);
+        let outside = std::env::temp_dir().join("quickmd_asset_outside");
+        let _ = std::fs::create_dir_all(&outside);
+        std::fs::write(outside.join("secret.png"), b"x").unwrap();
+        let err = resolve_scoped_asset(
+            &outside.join("secret.png").to_string_lossy(),
+            &dir,
+        )
+        .unwrap_err();
+        assert!(err.contains("outside"), "{err}");
+        // traversal out of the tree is refused too
+        let trav = resolve_scoped_asset(
+            &dir.join("..").join("quickmd_asset_outside").join("secret.png").to_string_lossy(),
+            &dir,
+        );
+        assert!(trav.is_err(), "{trav:?}");
     }
 
     #[test]

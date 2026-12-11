@@ -10,8 +10,15 @@
   <body>
     <header id="topbar">
       <span id="doc-title"></span>
+      <button id="toc-toggle" type="button" title="Table of contents" aria-label="Toggle table of contents">☰</button>
+      <button id="raw-toggle" type="button" title="Show raw Markdown" aria-label="Toggle raw Markdown view">{ }</button>
+      <button id="export-btn" type="button" title="Export standalone HTML" aria-label="Export standalone HTML">⭳</button>
       <button id="theme-toggle" type="button" title="Theme" aria-label="Cycle color theme">◐</button>
     </header>
+
+    <aside id="toc" aria-label="Table of contents" hidden>
+      <nav id="toc-list"></nav>
+    </aside>
 
     <div id="searchbar" role="search" aria-label="Find in page" aria-hidden="true">
       <label class="visually-hidden" for="search-input">Find in page</label>
@@ -27,6 +34,9 @@
     <div id="ctx-menu" role="menu" aria-label="Context menu">
       <button id="ctx-open" role="menuitem" type="button">Open</button>
       <button id="ctx-copy" role="menuitem" type="button">Copy</button>
+      <button id="ctx-copy-html" role="menuitem" type="button">Copy as HTML</button>
+      <button id="ctx-copy-md" role="menuitem" type="button">Copy as Markdown</button>
+      <button id="ctx-export" role="menuitem" type="button">Export HTML</button>
     </div>
 
     <div id="empty-state" hidden>

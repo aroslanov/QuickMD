@@ -67,8 +67,8 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 | P3 | Highlighting (lazy grammars) + math (KaTeX) + renderer registry | done (vendored hljs 11 + KaTeX 0.16; custom grammars for toml/batch/hlsl/wgsl; cuda→cpp; both themes verified) |
 | P4 | Mermaid + Graphviz + registry | done (mermaid 10.9 UMD + viz.js 2.1.2 asm.js; CSP-safe inline-style re-application via CSSOM/adoptedStyleSheets; both themes verified) |
 | P5 | Secondary formats (csv/tsv via comrak plugin; wavedrom + rest deferred, documented) | done (4 unit tests; wavedrom deferred — parser needs unsafe-eval) |
-| P6 | Viewer improvements | planned |
-| P7 | Showcase + hostile fixtures + test suite | planned |
+| P6 | Viewer improvements | done (TOC, raw toggle, zoom, shortcuts, copy-as, print, standalone export, live reload; 44 unit tests + interactive harness + both-theme captures) |
+| P7 | Showcase + hostile fixtures + test suite | done (malicious/broken/unicode fixtures + inertness invariant tests; both-theme captures) |
 | P8 | Final benchmark, README, license + compatibility matrices | planned |
 
 ## 8. Testing

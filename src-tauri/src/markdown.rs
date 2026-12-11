@@ -249,6 +249,65 @@ pub fn prepare(html: &str) -> String {
     code_lang.replace_all(html, "<code data-lang=\"$1\">").into_owned()
 }
 
+/// GitHub-style anchor ids for headings: lowercase, punctuation dropped,
+/// spaces → hyphens, duplicates suffixed `-1`, `-2`, … Applied to comrak's
+/// output (headings are always bare `<h1>`…`<h6>` there, so the regex cannot
+/// match user HTML — that only exists after sanitization, which runs later).
+pub fn heading_ids(html: &str) -> String {
+    static OPEN: OnceLock<Regex> = OnceLock::new();
+    let open = OPEN.get_or_init(|| Regex::new(r"<h([1-6])>").unwrap());
+    let mut out = String::with_capacity(html.len() + 64);
+    let mut last = 0;
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    for caps in open.captures_iter(html) {
+        let m = caps.get(0).unwrap();
+        let lvl = &caps[1];
+        let close = format!("</h{lvl}>");
+        // Headings are block-level and cannot nest, so the first matching
+        // close tag ends this heading.
+        let Some(end) = html[m.end()..].find(&close) else {
+            continue;
+        };
+        let inner = &html[m.end()..m.end() + end];
+        out.push_str(&html[last..m.start()]);
+        let base = slug(&strip_tags(inner));
+        let n = seen.entry(base.clone()).or_insert(0);
+        *n += 1;
+        let id = if *n == 1 { base } else { format!("{base}-{}", *n - 1) };
+        out.push_str(&format!("<h{lvl} id=\"{id}\">{inner}</h{lvl}>"));
+        last = m.end() + end + close.len();
+    }
+    out.push_str(&html[last..]);
+    out
+}
+
+/// Heading text → slug: drop markup, unescape entities, keep Unicode
+/// letters/digits/spaces/hyphens/underscores, lowercase, spaces → hyphens.
+fn slug(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
+            out.push(if c == ' ' { '-' } else { c });
+        }
+    }
+    if out.is_empty() {
+        out.push_str("heading");
+    }
+    out
+}
+
+/// Remove tags and unescape the five basic entities (enough for slugs).
+fn strip_tags(html: &str) -> String {
+    static TAG: OnceLock<Regex> = OnceLock::new();
+    let tag = TAG.get_or_init(|| Regex::new(r"<[^>]*>").unwrap());
+    let text = tag.replace_all(html, "");
+    text.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+}
+
 /// Split a leading YAML/TOML front matter block delimited by `---` lines.
 pub fn split_front_matter(src: &str) -> (Option<String>, String) {
     let mut iter = src.lines();
@@ -341,6 +400,74 @@ mod tests {
     #[test]
     fn heading_renders_h1() {
         assert!(render("# Hello").contains("<h1"));
+    }
+
+    #[test]
+    fn heading_ids_are_github_style_and_deduped() {
+        let html = heading_ids(&render("# Hello World\n\n## Hello World\n\n## Café `code` here\n\n## 100% done"));
+        assert!(html.contains("<h1 id=\"hello-world\">"), "{html}");
+        assert!(html.contains("<h2 id=\"hello-world-1\">"), "{html}");
+        assert!(html.contains("<h2 id=\"café-code-here\">"), "{html}");
+        assert!(html.contains("<h2 id=\"100-done\">"), "{html}");
+    }
+
+    #[test]
+    fn heading_ids_survive_sanitizer() {
+        let html = sanitize(&heading_ids(&render("# Anchors\n\nsee [top](#anchors)")));
+        assert!(html.contains("<h1 id=\"anchors\">"), "{html}");
+        assert!(html.contains("href=\"#anchors\""), "{html}");
+    }
+
+    /// The committed sample fixtures (samples/*.md) must pass the same
+    /// pipeline the app runs and stay inert: no scripts, handlers, unsafe
+    /// URLs or layout takeover survive sanitization.
+    #[test]
+    fn sample_fixtures_render_inert() {
+        for name in [
+            "malicious.md",
+            "broken.md",
+            "unicode.md",
+            "rendering-showcase.md",
+        ] {
+            let path = format!("../samples/{name}");
+            let src = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+            let (front, body) = split_front_matter(&src);
+            let mut html = heading_ids(&sanitize(&prepare(&render(&body))));
+            if let Some(raw) = front {
+                html.insert_str(0, &front_matter_html(&raw));
+            }
+            let lower = html.to_lowercase();
+            for bad in [
+                "<script",
+                "<iframe",
+                "<object",
+                "<embed",
+                "<form",
+                "<style",
+                "<base",
+                "<marquee",
+                "onerror=",
+                "ontoggle=",
+                "onload=",
+                "onfocus=",
+                "onstart=",
+                "javascript:",
+                "autofocus",
+                "background=",
+            ] {
+                assert!(!lower.contains(bad), "{name}: {bad:?} survived");
+            }
+            assert!(html.contains("<h1"), "{name}: no headings rendered");
+        }
+    }
+
+    #[test]
+    fn unicode_fixture_keeps_scripts_readable() {
+        let src = std::fs::read_to_string("../samples/unicode.md").unwrap();
+        let html = sanitize(&prepare(&render(&split_front_matter(&src).1)));
+        for keep in ["中文文档测试", "日本語のテスト", "שלום עולם", "👨‍👩‍👧‍", "42"] {
+            assert!(html.contains(keep), "lost {keep:?}: {html}");
+        }
     }
 
     #[test]

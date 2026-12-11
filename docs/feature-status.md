@@ -1,8 +1,8 @@
 # Feature status — extension refactor
 
 Maps the "Extended Markdown Rendering Support" spec (phases P0–P8, see
-`design-extensions.md`) to what the tree actually implements. Branch `feat/mdview`,
-latest commit includes P4 plus the context-menu "Open" addition.
+`design-extensions.md`) to what the tree actually implements. Branch
+`feat/mdview`, current tree implements P0–P7.
 
 Legend: ✅ done · 🟡 partial · ⬜ not started · ⛔ deferred (documented decision)
 
@@ -68,26 +68,26 @@ with raw-source fallback; no false positives on code/escapes/currency (tested).
 Lazy script loading, per-document render token (stale async cannot paint),
 pipeline Markdown → comrak → sanitize → placeholders → registry upgrade.
 
-### §9 Viewer — 🟡
+### §9 Viewer — ✅ (two spec items superseded/optional, documented below)
 
 | Feature | Status |
 |---|---|
 | Find in page (Ctrl+F, prev/next, highlight) | ✅ |
 | Theme toggle (button, Ctrl+Shift+T, system default) | ✅ |
 | Open: CLI arg, association, drag-drop, empty-state click, context-menu picker (new instance) | ✅ |
-| Context menu: Open / Copy | ✅ |
+| Context menu: Open / Copy / Copy as HTML / Copy as Markdown / Export HTML | ✅ |
 | Copy selection | ✅ |
 | Window/config persistence | ✅ |
-| Collapsible TOC | ⬜ P6 |
-| Raw/rendered toggle | ⬜ P6 |
-| Document zoom | ⬜ P6 |
-| Local link navigation (in-app), back/forward history | ⬜ P6 (links currently open via OS handler) |
-| Shortcuts Ctrl+O / R / F5 / Home / End | ⬜ P6 (only Ctrl+F, Esc, Ctrl+Shift+T exist) |
-| Copy as plain / HTML / Markdown | ⬜ P6 |
-| Print / PDF | ⬜ P6 |
-| Standalone HTML export | ⬜ P6 |
-| Live reload (debounced, scroll-preserving) | ⬜ P6 |
-| Optional stats bar | ⬜ P6 |
+| Collapsible TOC | ✅ (☰ button; heading anchors are GitHub-style ids, deduplicated) |
+| Raw/rendered toggle | ✅ (`{ }` button; raw view survives reloads) |
+| Document zoom | ✅ (Ctrl+= / Ctrl+- / Ctrl+0, 0.5×–3×) |
+| Local link navigation (in-app), back/forward history | ⛔ superseded: user decision — embedded links open via the OS default handler and each document opens in its own instance, so in-app nav/back-forward has nothing to navigate |
+| Shortcuts Ctrl+O / R / F5 / Home / End | ✅ (plus Ctrl+P, Ctrl+=/-/0; existing Ctrl+F, Esc, Ctrl+Shift+T) |
+| Copy as plain / HTML / Markdown | ✅ (context menu; HTML copies the rendered DOM) |
+| Print / PDF | ✅ (Ctrl+P; print stylesheet hides chrome, resets zoom) |
+| Standalone HTML export | ✅ (⭳ button / context menu: app + KaTeX CSS, fonts and in-scope local images inlined as data URIs; `read_asset` enforces the document-folder scope) |
+| Live reload (debounced, scroll-preserving) | ✅ (backend mtime poll @800 ms → `md-changed` event; frontend re-renders after 300 ms debounce, restores scroll ratio) |
+| Optional stats bar | ⛔ skipped (optional in spec; no value for a minimal viewer) |
 
 ### §10 Security — ✅
 
@@ -102,14 +102,14 @@ pipeline Markdown → comrak → sanitize → placeholders → registry upgrade.
 - Renderers lazy-init; no engine loads for documents that don't use it; no rerender on theme/search/resize (theme uses CSS + `retheme`).
 - Benchmarks in README: exe 10.5 → 15.7 MB; startup 92/33 ms (cold/warm); ~376 MB tree on the showcase doc; ~0.6 ms/render sanitizer overhead. Release-mode render benches are the P8 task.
 
-### §12 Tests — 🟡
+### §12 Tests — ✅
 
-- ✅ 37 Rust unit tests (sanitize, front matter, image scoping/traversal, remote gate, link resolution, emoji, prepare-pass regressions) + ignored render benches.
+- ✅ 46 Rust unit tests (sanitize, front matter, image scoping/traversal, remote gate, link resolution, emoji, prepare-pass regressions, heading anchors, asset scope, fixture inertness) + ignored render benches.
 - ✅ `samples/rendering-showcase.md` verified visually in both themes (captures).
-- ⬜ Hostile/large/malformed/unicode fixture files (P7) — hostile cases exist inline in unit tests; standalone fixtures not yet written.
-- ⬜ No JS test runner (by design: vanilla, no Node); frontend verified by captures.
+- ✅ `samples/malicious.md`, `samples/broken.md`, `samples/unicode.md` committed; a unit test runs every fixture through the full pipeline and asserts nothing inert-forbidden survives (scripts, handlers, `javascript:`, iframes, forms, layout takeover) and that unicode scripts stay readable. Large-document input is generated inside a test (~0.5 MB synthetic doc).
+- ✅ Frontend verified without a JS runner (by design, no Node): interactive browser harness with a mocked Tauri API (TOC/raw/zoom/reload/export blob checks) plus real-app PrintWindow captures in both themes and an end-to-end live-reload check.
 
-### §13 Phase order — P0–P4 done, P5–P8 pending
+### §13 Phase order — P0–P7 done, P8 pending
 
 ### §14 Deliverables
 
