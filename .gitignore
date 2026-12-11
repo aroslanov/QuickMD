@@ -1,0 +1,13 @@
+# Rust build artifacts
+target/
+
+# Tauri generated (schemas, etc.)
+src-tauri/gen/
+
+# Execution scratch / ledger
+.superpowers/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
