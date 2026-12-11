@@ -12,13 +12,12 @@ const docTitle = document.getElementById("doc-title");
 const themeToggle = document.getElementById("theme-toggle");
 
 const THEME_ICONS = { system: "◐", light: "☀", dark: "☾" };
-const THEME_CYCLE = ["system", "light", "dark"];
 let theme = "system";
 
 function applyTheme() {
   document.documentElement.setAttribute("data-theme", theme);
   themeToggle.textContent = THEME_ICONS[theme] || "◐";
-  themeToggle.title = "Theme: " + theme + " (click to cycle)";
+  themeToggle.title = "Theme: " + theme + " (click to switch)";
 }
 
 async function initTheme() {
@@ -31,9 +30,15 @@ async function initTheme() {
   applyTheme();
 }
 
+function effectiveTheme() {
+  if (theme !== "system") return theme;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 async function cycleTheme() {
-  const i = THEME_CYCLE.indexOf(theme);
-  theme = THEME_CYCLE[(i + 1) % THEME_CYCLE.length];
+  // Direct light/dark toggle. Stepping through "system" would waste a click
+  // whenever system's appearance matches the current one (dark OS + dark).
+  theme = effectiveTheme() === "dark" ? "light" : "dark";
   applyTheme();
   try {
     await invoke("set_theme", { theme });
