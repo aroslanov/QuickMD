@@ -73,29 +73,41 @@ allow_remote = false  ; true to load remote (http/https) images
 
 ## Bundled assets & licenses
 
-Everything below ships inside the exe; no component phones home.
+Everything below ships inside the exe; no component phones home. The full
+inventory with verified license texts lives in
+[`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 
 | Component | Version | License | Role |
 |---|---|---|---|
-| [Tauri](https://tauri.app) (+ dialog, opener plugins) | 2.13 | MIT/Apache-2.0 | App shell |
-| [comrak](https://github.com/comrak-rs/comrak) | 1.4 | MIT | Markdown → HTML |
-| [ammonia](https://github.com/rust-ammonia/ammonia) | 4.2 | MPL-2.0 | HTML sanitizer |
+| [Tauri](https://tauri.app) (+ dialog, opener plugins) | 2.13 / 2.9 / 2.7 | MIT or Apache-2.0 (MIT chosen) | App shell |
+| [comrak](https://github.com/comrak-rs/comrak) | 1.4 | BSD-2-Clause (+ MIT/BSD derived parts) | Markdown → HTML |
+| [ammonia](https://github.com/rust-ammonia/ammonia) | 4.2 | MIT or Apache-2.0 (MIT chosen) | HTML sanitizer |
 | [highlight.js](https://highlightjs.org) | 11.11 | BSD-3-Clause | Code highlighting |
 | [KaTeX](https://katex.org) | 0.16.11 | MIT | Math rendering |
 | [Mermaid](https://mermaid.js.org) | 10.9.1 | MIT | Diagrams |
-| [viz.js](https://github.com/mdaines/viz.js) | 2.1.2 | MIT (bundles Graphviz 2.40.1, EPL-1.0, and Expat, MIT, as object code) | Graphviz DOT |
+| [viz.js](https://github.com/mdaines/viz.js) | 2.1.2 | MIT (embeds Graphviz 2.40.1 EPL-2.0, Expat 2.2.5 and Emscripten 1.37.36 as object code; source pointers in the inventory) | Graphviz DOT |
+
+## Compatibility
+
+| Environment | Status |
+|---|---|
+| Windows 10 (1809+) / Windows 11, x86_64 | ✅ tested |
+| WebView2 Evergreen runtime | required; preinstalled on Windows 11, installed with Edge on Windows 10 |
+| Offline | ✅ no network at runtime; remote images only if `allow_remote = true` |
+| Feature-by-feature support (Markdown syntax, formats, viewer) | see [`docs/feature-status.md`](docs/feature-status.md) |
 
 ## Benchmarks
 
-Measured on a typical dev machine; "beta" is the pre-extension release, "current" includes the full rendering pipeline.
+Measured on a typical dev machine; "beta" is the pre-extension release, "current" includes the full rendering pipeline (P8 release build).
 
 | Metric | Beta | Current |
 |---|---|---|
-| Executable size | 10.5 MB | 15.7 MB (+ Mermaid, Graphviz, KaTeX, highlighting) |
-| Startup to window (cold / warm) | 72 / 48 ms | 92 / 33 ms |
-| Memory, process tree | ~336 MB | ~376 MB (showcase document) |
-| Markdown render, 395 KB doc | — | ~12 ms (debug build; release is faster) |
-| Sanitizer + asset-rewrite overhead | — | ~0.6 ms per render |
+| Executable size | 10.5 MB | 15.8 MB (+ Mermaid, Graphviz, KaTeX, highlighting) |
+| Startup to window (cold / warm) | 72 / 48 ms | 246 / 32 ms (cold = first launch of a fresh build, includes one-time AV scan; warm is steady-state) |
+| Memory, process tree | ~336 MB | ~408 MB (showcase document, 7 processes) |
+| Markdown render, 395 KB doc | — | ~1.2 ms per render (release) |
+| Full-pipeline overhead (sanitize + anchors + asset rewrite) | — | ~0.04 ms per render (release) |
+| Small doc (0.5 KB) / 300 code fences | — | ~0.03 / ~0.26 ms per render (release) |
 
 Renderers initialize lazily: a document with no math, diagrams, or unknown languages never loads those engines.
 

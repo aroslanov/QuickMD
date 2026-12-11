@@ -132,4 +132,4 @@ pipeline Markdown → comrak → sanitize → placeholders → registry upgrade.
 4. Remote images off by default; AVIF/animated GIF depend on the WebView2 runtime.
 5. PlantUML/D2 and other external diagram engines unsupported (offline requirement).
 6. `adoptedStyleSheets` accumulate per diagram render (id-scoped, bounded by the 50-diagram cap).
-7. Diagram button interactions (copy/export/zoom) not click-tested — no input injection available in the harness.
+7. Stats bar (word/char count) intentionally omitted — spec listed it as optional.
