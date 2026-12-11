@@ -1,4 +1,5 @@
 pub mod config;
+pub mod markdown;
 
 pub fn run() {
     tauri::Builder::default()
