@@ -13,6 +13,7 @@ A lightweight Markdown viewer for Windows. One small executable, opens in a blin
 - **Code highlighting** — syntax highlighting for ~40 common languages plus TOML, batch, GLSL/HLSL/WGSL, with a language label and a copy button on every block. Grammars load lazily; nothing is highlighted before first paint.
 - **Math** — KaTeX renders `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and ` ```math ` fences offline, in both themes. Malformed input falls back to readable source instead of breaking the page.
 - **Diagrams** — ` ```mermaid ` and ` ```dot ` fences render to vector SVG with Source/Copy/SVG/PNG/Zoom controls, theme matching, and an error fallback that shows the source. Mermaid covers flowcharts, sequence, class, state, ER, pie, and more; Graphviz covers DOT.
+- **CSV / TSV tables** — ` ```csv ` and ` ```tsv ` fences render as aligned tables, with RFC 4180 quoting (embedded commas and newlines) for CSV.
 - **Images** — local images resolve relative to the document (scoped to its folder); data-URIs work; remote images are placeholders until you opt in with `allow_remote = true`. Click any image to zoom and pan.
 - **Dark / light themes** — follows your system setting by default; switch with the button or `Ctrl+Shift+T`. Diagrams and highlighting follow the theme.
 - **Find in page** — `Ctrl+F` slides a search bar in from the top, with match highlighting and prev/next.
@@ -108,3 +109,5 @@ Rust + [Tauri v2](https://tauri.app) with a vanilla HTML/CSS/JS frontend and no 
 - Graphviz diagrams in dark theme are inverted via CSS, which can show a faint plate rectangle.
 - Remote images are off by default; AVIF and animated GIF support depends on the installed WebView2 runtime.
 - PlantUML, D2, and other external diagram engines are not supported (offline requirement).
+- WaveDrom timing diagrams are not rendered: WaveDrom 3.x compiles its source with `new Function`, which the strict CSP forbids, and weakening it globally is not an option. ` ```wavedrom ` fences show as plain code.
+- Other tier-2 formats (vega, plotly, geojson, stl, drawio, excalidraw, abc, smiles) are unsupported offline: each needs an eval-based parser, remote map tiles, or a full interactive editor. See [`docs/design-extensions.md`](docs/design-extensions.md).

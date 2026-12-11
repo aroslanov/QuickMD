@@ -211,6 +211,11 @@ const QuickRenderers = (() => {
     return el.outerHTML;
   }
 
+  function renderDiagram(kind, src, tok) {
+    if (kind === "mermaid") return renderMermaid(src, tok);
+    return renderGraphviz(src, tok);
+  }
+
   // mermaid.render() returns an SVG whose width is 100% and whose intrinsic
   // size lives in inline styles; as a replaced element it would fill the
   // card and scale up. Pin intrinsic size from the viewBox so CSS max-width
@@ -367,23 +372,21 @@ const QuickRenderers = (() => {
   }
 
   async function upgradeDiagrams(root, tok) {
-    const codes = Array.from(root.querySelectorAll("pre > code[data-lang]"));
     const targets = [];
-    for (const code of codes) {
+    for (const code of Array.from(root.querySelectorAll("pre > code[data-lang]"))) {
       const kind = DIAGRAM_LANGS[canonicalLang(code.getAttribute("data-lang"))];
-      if (kind) targets.push([code, kind]);
+      if (kind) targets.push([code, kind, code.textContent]);
     }
     if (!targets.length) return;
     const limited = targets.slice(0, MAX_DIAGRAMS);
-    for (const [code, kind] of limited) {
-      const src = code.textContent;
-      const host = code.closest(".quickmd-codeblock") || code.parentElement;
+    for (const [el, kind, src] of limited) {
+      const host = el.closest(".quickmd-codeblock") || el.parentElement;
       const { wrap, view, sourcePre } = buildDiagramCard(host, kind, src);
       const key = kind + "|" + (isDark() ? "d" : "l") + "|" + src;
       let svgStr = diagramCache.get(key);
       if (svgStr === undefined) {
         try {
-          svgStr = kind === "mermaid" ? await renderMermaid(src, tok) : await renderGraphviz(src, tok);
+          svgStr = await renderDiagram(kind, src, tok);
         } catch (e) {
           svgStr = null;
         }
@@ -430,7 +433,7 @@ const QuickRenderers = (() => {
         continue;
       }
       try {
-        const svgStr = kind === "mermaid" ? await renderMermaid(src, tok) : await renderGraphviz(src, tok);
+        const svgStr = await renderDiagram(kind, src, tok);
         if (tok !== token) return;
         if (svgStr) {
           diagramCache.set(key, svgStr);

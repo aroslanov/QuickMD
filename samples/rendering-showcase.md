@@ -154,3 +154,17 @@ digraph G {
 
 The four blocks above must render as inert text or stripped markup: no dialogs,
 no iframes, no script execution.
+## CSV / TSV (P5)
+
+```csv
+name,qty,note
+"<commas, ""quotes""",2,"multi
+line"
+plain,3,simple
+```
+
+```tsv
+host	status	count
+web	 up 	42
+db	 down	0
+```

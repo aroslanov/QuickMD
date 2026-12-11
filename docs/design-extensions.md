@@ -54,7 +54,7 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 - **Front matter**: YAML/TOML block at document start detected in Rust, surfaced as a collapsible metadata table field on the payload.
 - **Images**: asset protocol + `data:` + gated remote; click-to-enlarge lightbox with zoom/pan; copy/save via the existing context menu.
 - **Audio/video**: native `<video>`/`<audio>` with `controls`, no autoplay, allowed in the allowlist — WebView2 handles them; marked optional.
-- **Secondary formats**: CSV/TSV rendered by a small in-house table renderer; WaveDrom vendored (small). Evaluated and **deferred** (size/runtime vs value): vega, vega-lite, plotly, geojson/topojson, stl, drawio, excalidraw, abc, smiles, plantuml (needs JVM or a remote service), d2. Recorded in the compatibility matrix, not silently dropped.
+- **Secondary formats**: CSV/TSV rendered by a comrak `codefence_renderers` plugin (RFC 4180 quoting). Evaluated and **deferred**: vega, vega-lite, plotly, geojson/topojson, stl, drawio, excalidraw, abc, smiles, plantuml (needs JVM or a remote service), d2. **WaveDrom also deferred** (decided at P5, after vendoring and CSP-harness testing): WaveDrom 3.x parses WaveJSON via `new Function`, which the strict CSP forbids; bypassing it needs a hand-rolled JSON5 parser for an out-of-§6 format, and strict JSON is too restrictive because WaveJSON uses unquoted keys. Recorded in the compatibility matrix, not silently dropped.
 - **Viewer**: collapsible TOC sidebar from headings; raw/rendered toggle; document zoom (Ctrl+±); local markdown link navigation + back/forward history; Ctrl+O, Ctrl+R/F5, Ctrl+Home/End; copy as plain text / HTML / original Markdown; print stylesheet + PDF via system dialog; standalone HTML export; optional document statistics. Live file-change monitoring (debounced mtime poll) preserving scroll ratio.
 
 ## 7. Phases
@@ -66,7 +66,7 @@ Sanitizing in Rust gives one choke point and unit-testable rules; frontend trans
 | P2 | Security: sanitizer, link policy, remote gate, asset scope, limits; comrak extensions, images, extended CSS | done (36 unit tests; both themes verified visually) |
 | P3 | Highlighting (lazy grammars) + math (KaTeX) + renderer registry | done (vendored hljs 11 + KaTeX 0.16; custom grammars for toml/batch/hlsl/wgsl; cuda→cpp; both themes verified) |
 | P4 | Mermaid + Graphviz + registry | done (mermaid 10.9 UMD + viz.js 2.1.2 asm.js; CSP-safe inline-style re-application via CSSOM/adoptedStyleSheets; both themes verified) |
-| P5 | Secondary formats (csv/tsv/wavedrom; rest deferred) | planned |
+| P5 | Secondary formats (csv/tsv via comrak plugin; wavedrom + rest deferred, documented) | done (4 unit tests; wavedrom deferred — parser needs unsafe-eval) |
 | P6 | Viewer improvements | planned |
 | P7 | Showcase + hostile fixtures + test suite | planned |
 | P8 | Final benchmark, README, license + compatibility matrices | planned |
@@ -77,7 +77,7 @@ Rust unit tests for sanitize rules, front matter, image scoping/traversal, and t
 
 ## 9. License inventory
 
-Filled in at P8. Expected: tauri MIT/Apache-2.0, comrak MIT, ammonia MPL-2.0, KaTeX MIT, Mermaid MIT, highlight.js BSD-3-Clause, WaveDrom MIT, tauri-plugin-opener MIT/Apache-2.0 — each verified against its actual LICENSE before the final inventory.
+Filled in at P8. Expected: tauri MIT/Apache-2.0, comrak MIT, ammonia MPL-2.0, KaTeX MIT, Mermaid MIT, highlight.js BSD-3-Clause, tauri-plugin-opener MIT/Apache-2.0 — each verified against its actual LICENSE before the final inventory. (WaveDrom dropped at P5.)
 
 ## 10. Known limitations to document
 

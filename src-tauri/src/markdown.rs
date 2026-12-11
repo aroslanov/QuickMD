@@ -1,7 +1,11 @@
 use ammonia::Builder;
-use comrak::{markdown_to_html, Options};
+use comrak::adapters::{CodefenceMeta, CodefenceRendererAdapter};
+use comrak::options::Plugins;
+use comrak::{markdown_to_html_with_plugins, Options};
 use regex::Regex;
 use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::mem;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -32,7 +36,93 @@ pub fn render(markdown: &str) -> String {
     // comrak emits tasklist checkboxes as raw <input> HTML; without this they render as literal text.
     // Sanitization happens downstream in `sanitize`, so unsafe rendering stays scoped to our own output.
     options.render.r#unsafe = true;
-    markdown_to_html(markdown, &options)
+    let mut plugins = Plugins::default();
+    for lang in ["csv", "tsv"] {
+        plugins.render.codefence_renderers.insert(lang.to_string(), &TIER2);
+    }
+    markdown_to_html_with_plugins(markdown, &options, &plugins)
+}
+
+/// P5 tier-2 fences: `csv`/`tsv` become aligned tables.
+/// (WaveDrom was evaluated and deferred: its 3.x parser compiles source with
+/// `new Function`, which the strict CSP forbids; see README limitations.)
+struct Tier2Fences;
+
+impl CodefenceRendererAdapter for Tier2Fences {
+    fn write(&self, out: &mut dyn fmt::Write, fence: &CodefenceMeta<'_>) -> fmt::Result {
+        match fence.lang {
+            "csv" | "tsv" => write_table(out, fence.code, fence.lang == "tsv"),
+            _ => Ok(()),
+        }
+    }
+}
+
+static TIER2: Tier2Fences = Tier2Fences;
+
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// First row becomes the header. Quoted fields (RFC 4180) may contain the
+/// delimiter and newlines; an unquoted quote mid-field stays literal.
+fn write_table(out: &mut dyn fmt::Write, code: &str, tsv: bool) -> fmt::Result {
+    let delim = if tsv { '\t' } else { ',' };
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut it = code.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '"' if quoted => {
+                if it.peek() == Some(&'"') {
+                    it.next();
+                    field.push('"');
+                } else {
+                    quoted = false;
+                }
+            }
+            '"' if !quoted && field.is_empty() => quoted = true,
+            '\r' => {}
+            '\n' if quoted => field.push('\n'),
+            '\n' => {
+                row.push(mem::take(&mut field));
+                rows.push(mem::take(&mut row));
+            }
+            c if c == delim && !quoted => row.push(mem::take(&mut field)),
+            c => field.push(c),
+        }
+    }
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        rows.push(row);
+    }
+    if rows.is_empty() {
+        return Ok(());
+    }
+    writeln!(out, "<table>")?;
+    for (i, row) in rows.iter().enumerate() {
+        writeln!(out, "<{}>", if i == 0 { "thead><tr" } else { "tr" })?;
+        for cell in row {
+            write!(out, "<{0}>{1}</{0}>", if i == 0 { "th" } else { "td" }, escape(cell))?;
+        }
+        if i == 0 {
+            writeln!(out, "</tr></thead><tbody>")?;
+        } else {
+            writeln!(out, "</tr>")?;
+        }
+    }
+    writeln!(out, "</tbody></table>")
 }
 
 /// ammonia default tag set plus the tags QuickMD needs beyond it
@@ -305,6 +395,38 @@ mod tests {
     fn footnotes_render_section() {
         let html = render("text[^1]\n\n[^1]: the note");
         assert!(html.to_lowercase().contains("footnote"));
+    }
+
+    // ---- Tier-2 fence renderers (P5) ----
+
+    #[test]
+    fn csv_fence_renders_table_with_escaped_cells() {
+        let html = render("```csv\nname,qty\n<a>&b,2\n```");
+        assert!(html.contains("<table>"), "no table: {html}");
+        assert!(html.contains("<th>name</th>"), "header row: {html}");
+        assert!(html.contains("<td>&lt;a&gt;&amp;b</td>"), "escaped cell: {html}");
+        assert!(html.contains("<td>2</td>"));
+        assert!(!html.contains("<code"), "fence leaked as code: {html}");
+    }
+
+    #[test]
+    fn csv_quoted_fields_keep_commas_and_newlines() {
+        let html = render("```csv\n\"a,b\",\"line1\nline2\"\nx,y\n```");
+        assert!(html.contains("<th>a,b</th>"), "{html}");
+        assert!(html.contains("line1\nline2"), "quoted newline lost: {html}");
+    }
+
+    #[test]
+    fn tsv_fence_splits_on_tabs() {
+        let html = render("```tsv\nh1\th2\nv1\tv2\n```");
+        assert!(html.contains("<th>h1</th>"), "{html}");
+        assert!(html.contains("<td>v2</td>"), "{html}");
+    }
+
+    #[test]
+    fn other_fences_still_render_as_code() {
+        let html = prepare(&render("```python\nprint(1)\n```"));
+        assert!(html.contains("<code data-lang=\"python\">"), "{html}");
     }
 
     // ---- Security / sanitization ----

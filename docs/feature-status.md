@@ -47,11 +47,14 @@ with raw-source fallback; no false positives on code/escapes/currency (tested).
 - Async with per-(kind, theme, source) cache, 50-block cap, readable errors with source fallback.
 - CSP-safe inline styles re-applied via CSSOM + adoptedStyleSheets.
 
-### §6 Tier-2 formats — ⬜ (P5, planned)
+### §6 Tier-2 formats — ✅ for csv/tsv, rest deferred with documentation
 
-Planned for implementation: csv, tsv, wavedrom. Deferred with documentation:
-vega, plotly, geojson, stl, drawio, excalidraw, abc, smiles (no offline viewer
-fits the constraints). Nothing implemented yet.
+- ` ```csv ` / ` ```tsv `: ✅ rendered as aligned tables by a comrak
+  `codefence_renderers` plugin (RFC 4180 quoting; 4 unit tests).
+- ⛔ Deferred, documented in README + design doc: wavedrom (WaveDrom 3.x parses
+  via `new Function` — forbidden by the strict CSP; verified in a harness under
+  the app CSP), vega, plotly, geojson, stl, drawio, excalidraw, abc, smiles
+  (no offline viewer fits the constraints).
 
 ### §7 Code highlighting — ✅ (one partial)
 
