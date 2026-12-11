@@ -251,6 +251,18 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("blur", hideContextMenu);
 window.addEventListener("resize", hideContextMenu);
 
+// ===== Drag & drop (Task 8) =====
+// Tauri forwards OS drags onto the webview as `tauri://drag-drop`; open the
+// first .md in the drop list (anything else renders its error gracefully).
+if (window.__TAURI__ && window.__TAURI__.event) {
+  window.__TAURI__.event.listen("tauri://drag-drop", (e) => {
+    const paths = (e.payload && e.payload.paths) || [];
+    if (!paths.length) return;
+    const md = paths.find((p) => p.toLowerCase().endsWith(".md"));
+    render(md || paths[0]);
+  });
+}
+
 themeToggle.addEventListener("click", cycleTheme);
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && (e.key === "T" || e.key === "t")) {

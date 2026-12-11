@@ -122,8 +122,43 @@ fn persist_window_state(handle: &tauri::AppHandle) {
     let _ = config::save(&config::config_path(), &cfg);
 }
 
+/// Register `.md` under HKCU\Software\Classes (per-user, no admin needed) so
+/// the shell can open Markdown with QuickMD. Used by `mdview.exe --register`.
+fn register_association(exe: &std::path::Path) -> Result<(), String> {
+    let command = format!("\"{}\" \"%1\"", exe.to_string_lossy());
+    let reg = |key: &str, value: &str| -> Result<(), String> {
+        let out = std::process::Command::new("reg.exe")
+            .args(["add", key, "/ve", "/d", value, "/f"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "reg add {key}: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))
+        }
+    };
+    reg(r"HKCU\Software\Classes\.md", "QuickMD.md")?;
+    reg(r"HKCU\Software\Classes\QuickMD.md", "Markdown Document (QuickMD)")?;
+    reg(
+        r"HKCU\Software\Classes\QuickMD.md\shell\open\command",
+        &command,
+    )
+}
+
 pub fn run() {
-    let initial_file = std::env::args_os().nth(1).map(PathBuf::from);
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if args.iter().any(|a| a == "--register") {
+        let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mdview.exe"));
+        match register_association(&exe) {
+            Ok(()) => println!("OK: .md association registered to {}", exe.display()),
+            Err(e) => eprintln!("register failed: {e}"),
+        }
+        return;
+    }
+    let initial_file = args.get(1).cloned().map(PathBuf::from);
     let config_path = config::config_path();
     let cfg = config::load(&config_path);
 
