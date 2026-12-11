@@ -7,13 +7,21 @@ A lightweight Markdown viewer for Windows. One small executable, opens in a blin
 
 ## Features
 
-- **Small & fast** — a single ~10 MB exe. No installer, no Node toolchain, no runtime downloads (uses the WebView2 runtime built into Windows 10/11).
-- **GitHub Flavored Markdown** — tables, task lists, strikethrough, code blocks, autolinks via [comrak](https://github.com/comrak-rs/comrak).
-- **Dark / light themes** — follows your system setting by default; switch with the button or `Ctrl+Shift+T`.
+- **Small & fast** — a single ~15 MB exe with every rendering engine bundled: no installer, no Node toolchain, no runtime downloads, works fully offline (uses the WebView2 runtime built into Windows 10/11).
+- **Extended Markdown** — GitHub Flavored Markdown plus heading anchors, footnotes with backlinks, GitHub alerts (`> [!NOTE]`), Obsidian callouts, definition lists, sup/sub, emoji shortcodes (`:smile:`), `[[wiki links]]`, and YAML/TOML front matter shown as a collapsible table. Rendering is done by [comrak](https://github.com/comrak-rs/comrak) extensions — no regex Markdown parsing.
+- **Safe HTML** — a curated subset of inline HTML passes through a strict allow-list sanitizer ([ammonia](https://github.com/rust-ammonia/ammonia)): `details`, `summary`, `kbd`, `figure`, `caption`, and friends. Scripts, inline handlers and `javascript:` URLs are stripped.
+- **Code highlighting** — syntax highlighting for ~40 common languages plus TOML, batch, GLSL/HLSL/WGSL, with a language label and a copy button on every block. Grammars load lazily; nothing is highlighted before first paint.
+- **Math** — KaTeX renders `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and ` ```math ` fences offline, in both themes. Malformed input falls back to readable source instead of breaking the page.
+- **Diagrams** — ` ```mermaid ` and ` ```dot ` fences render to vector SVG with Source/Copy/SVG/PNG/Zoom controls, theme matching, and an error fallback that shows the source. Mermaid covers flowcharts, sequence, class, state, ER, pie, and more; Graphviz covers DOT.
+- **Images** — local images resolve relative to the document (scoped to its folder); data-URIs work; remote images are placeholders until you opt in with `allow_remote = true`. Click any image to zoom and pan.
+- **Dark / light themes** — follows your system setting by default; switch with the button or `Ctrl+Shift+T`. Diagrams and highlighting follow the theme.
 - **Find in page** — `Ctrl+F` slides a search bar in from the top, with match highlighting and prev/next.
-- **Copy selection** — select text, right-click, *Copy*.
-- **Three ways to open a file** — command line, file association, or drag & drop. With no file loaded, click the empty area to get the native Open dialog, which starts in the last opened folder.
+- **Context menu** — right-click anywhere: *Open* launches the native file picker and opens the chosen document in a **new instance** (your current window keeps its place); *Copy* is enabled when you have a selection.
+- **Links leave the app** — `http(s)`/`mailto` links open in your system browser; local file links open with whatever the OS associates with them. The webview itself never navigates.
+- **Multiple ways to open a file** — command line, file association, drag & drop, the empty-state click, or the context menu. The picker starts in the last opened folder.
 - **Remembers everything** — window position/size, theme, and last folder persist in `~/.configs/quickmd.ini`.
+
+See [`samples/rendering-showcase.md`](samples/rendering-showcase.md) for a live tour of every supported feature.
 
 ## Usage
 
@@ -23,6 +31,7 @@ mdview.exe path\to\file.md
 
 - Drag a `.md` file onto the window.
 - Launch with no arguments and click anywhere in the empty area.
+- Right-click → *Open* to pick a file for a new instance.
 - Make QuickMD your default `.md` opener (per-user, no admin needed):
 
   ```
@@ -33,7 +42,7 @@ mdview.exe path\to\file.md
 
 ## Building from source
 
-Requires Rust (stable) and the WebView2 runtime (ships with Windows 10/11).
+Requires Rust (stable) and the WebView2 runtime (ships with Windows 10/11). No network access is needed: all frontend assets (highlighting grammars, KaTeX, Mermaid, Graphviz) are vendored under `web/vendor/` and embedded into the binary at build time.
 
 ```
 cd src-tauri
@@ -57,8 +66,45 @@ maximized = false
 [general]
 theme = system        ; system | light | dark
 last_folder = C:\notes
+allow_remote = false  ; true to load remote (http/https) images
 ```
+
+## Bundled assets & licenses
+
+Everything below ships inside the exe; no component phones home.
+
+| Component | Version | License | Role |
+|---|---|---|---|
+| [Tauri](https://tauri.app) (+ dialog, opener plugins) | 2.13 | MIT/Apache-2.0 | App shell |
+| [comrak](https://github.com/comrak-rs/comrak) | 1.4 | MIT | Markdown → HTML |
+| [ammonia](https://github.com/rust-ammonia/ammonia) | 4.2 | MPL-2.0 | HTML sanitizer |
+| [highlight.js](https://highlightjs.org) | 11.11 | BSD-3-Clause | Code highlighting |
+| [KaTeX](https://katex.org) | 0.16.11 | MIT | Math rendering |
+| [Mermaid](https://mermaid.js.org) | 10.9.1 | MIT | Diagrams |
+| [viz.js](https://github.com/mdaines/viz.js) | 2.1.2 | MIT (bundles Graphviz 2.40.1, EPL-1.0, and Expat, MIT, as object code) | Graphviz DOT |
+
+## Benchmarks
+
+Measured on a typical dev machine; "beta" is the pre-extension release, "current" includes the full rendering pipeline.
+
+| Metric | Beta | Current |
+|---|---|---|
+| Executable size | 10.5 MB | 15.7 MB (+ Mermaid, Graphviz, KaTeX, highlighting) |
+| Startup to window (cold / warm) | 72 / 48 ms | 92 / 33 ms |
+| Memory, process tree | ~336 MB | ~376 MB (showcase document) |
+| Markdown render, 395 KB doc | — | ~12 ms (debug build; release is faster) |
+| Sanitizer + asset-rewrite overhead | — | ~0.6 ms per render |
+
+Renderers initialize lazily: a document with no math, diagrams, or unknown languages never loads those engines.
 
 ## How it's built
 
-Rust + [Tauri v2](https://tauri.app) with [comrak](https://github.com/comrak-rs/comrak) for Markdown, and a vanilla HTML/CSS/JS frontend with no build step — which is why the whole thing stays this small.
+Rust + [Tauri v2](https://tauri.app) with a vanilla HTML/CSS/JS frontend and no build step — which is why the whole thing stays this small. The render pipeline is a single Rust choke point: comrak parses and extends Markdown, a prepare pass normalizes code fences and math markers, ammonia sanitizes, and local images are rewritten onto a scoped custom protocol. The frontend then upgrades placeholders (highlighting, math, diagrams) through a small renderer registry that guards against stale async results. Design notes live in [`docs/design-extensions.md`](docs/design-extensions.md).
+
+## Known limitations
+
+- `cuda` fences are highlighted as C++ (no CUDA grammar in highlight.js).
+- Inline SVG in Markdown is stripped by the sanitizer; use ` ```dot ` fences or image files instead.
+- Graphviz diagrams in dark theme are inverted via CSS, which can show a faint plate rectangle.
+- Remote images are off by default; AVIF and animated GIF support depends on the installed WebView2 runtime.
+- PlantUML, D2, and other external diagram engines are not supported (offline requirement).
