@@ -335,10 +335,20 @@ fn set_theme(theme: String, state: tauri::State<'_, AppState>) {
 }
 
 /// The frontend signals its first themed paint; the window (created hidden)
-/// is shown only then, so no empty frame ever appears.
+/// is shown only then, so no empty frame ever appears. The host background is
+/// painted in the theme colour first: a hidden webview never composites, so
+/// the first visible frame would otherwise flash white.
 #[tauri::command]
-fn ui_ready(app: tauri::AppHandle) {
+fn ui_ready(app: tauri::AppHandle, theme: String) {
     if let Some(window) = app.get_webview_window("main") {
+        // Host colours must match style.css --bg: a hidden webview never
+        // composites, so without this the first visible frame flashes white.
+        let bg = if theme == "dark" {
+            tauri::window::Color(13, 17, 23, 255) // #0d1117
+        } else {
+            tauri::window::Color(255, 255, 255, 255)
+        };
+        let _ = window.set_background_color(Some(bg));
         let _ = window.show();
     }
 }

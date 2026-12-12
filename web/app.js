@@ -677,7 +677,7 @@ document.addEventListener("keydown", (e) => {
 // themed first paint exists — document, empty state or error box.
 function boot() {
   return Promise.all([initTheme(), render(null)]).then(() =>
-    invoke("ui_ready").catch((e) => console.error(e))
+    invoke("ui_ready", { theme: effectiveTheme() }).catch((e) => console.error(e))
   );
 }
 boot();
