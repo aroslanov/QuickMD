@@ -176,8 +176,11 @@ rawToggle.addEventListener("click", () => setRaw(!rawOn));
 function applyZoom(delta) {
   zoomLevel = delta === 0 ? 1 : Math.min(3, Math.max(0.5, +(zoomLevel + delta).toFixed(2)));
   content.style.zoom = zoomLevel === 1 ? "" : String(zoomLevel);
-  // The reset button doubles as the level readout.
-  zoomResetBtn.textContent = Math.round(zoomLevel * 100) + "%";
+  // The reset button doubles as the level readout; the ctx-menu mirror
+  // shows the same percentage.
+  const pct = Math.round(zoomLevel * 100) + "%";
+  zoomResetBtn.textContent = pct;
+  ctxZoomReset.textContent = "Reset zoom (" + pct + ")";
 }
 
 zoomInBtn.addEventListener("click", () => applyZoom(0.1));
@@ -479,9 +482,17 @@ document.addEventListener("keydown", (e) => {
 // ===== Context menu (Task 7) =====
 const ctxMenu = document.getElementById("ctx-menu");
 const ctxOpen = document.getElementById("ctx-open");
+const ctxPrint = document.getElementById("ctx-print");
+const ctxPrintSel = document.getElementById("ctx-print-sel");
 const ctxCopy = document.getElementById("ctx-copy");
 const ctxCopyHtml = document.getElementById("ctx-copy-html");
 const ctxCopyMd = document.getElementById("ctx-copy-md");
+const ctxZoomIn = document.getElementById("ctx-zoom-in");
+const ctxZoomOut = document.getElementById("ctx-zoom-out");
+const ctxZoomReset = document.getElementById("ctx-zoom-reset");
+const ctxToc = document.getElementById("ctx-toc");
+const ctxRaw = document.getElementById("ctx-raw");
+const ctxTheme = document.getElementById("ctx-theme");
 
 function hideContextMenu() {
   ctxMenu.classList.remove("open");
@@ -497,6 +508,7 @@ document.addEventListener("contextmenu", (e) => {
   const selection = window.getSelection();
   const hasSel = !!selection && !selection.isCollapsed && !!selection.toString().trim();
   ctxCopy.disabled = !hasSel;
+  ctxPrintSel.disabled = !hasSel;
   ctxCopyHtml.disabled = !content.innerHTML.trim() || rawOn;
   ctxCopyMd.disabled = !docSource;
   ctxMenu.classList.add("open");
@@ -549,6 +561,36 @@ async function copyString(text) {
 
 ctxCopyHtml.addEventListener("click", () => copyString(content.innerHTML));
 ctxCopyMd.addEventListener("click", () => copyString(docSource));
+
+// Menu mirrors of the topbar controls: same code paths, one behavior each.
+ctxPrint.addEventListener("click", () => {
+  hideContextMenu();
+  window.print();
+});
+ctxZoomIn.addEventListener("click", () => {
+  hideContextMenu();
+  applyZoom(0.1);
+});
+ctxZoomOut.addEventListener("click", () => {
+  hideContextMenu();
+  applyZoom(-0.1);
+});
+ctxZoomReset.addEventListener("click", () => {
+  hideContextMenu();
+  applyZoom(0);
+});
+ctxToc.addEventListener("click", () => {
+  hideContextMenu();
+  document.getElementById("toc-toggle").click();
+});
+ctxRaw.addEventListener("click", () => {
+  hideContextMenu();
+  document.getElementById("raw-toggle").click();
+});
+ctxTheme.addEventListener("click", () => {
+  hideContextMenu();
+  cycleTheme();
+});
 document.addEventListener("click", (e) => {
   if (ctxMenu.classList.contains("open") && !ctxMenu.contains(e.target)) {
     hideContextMenu();
