@@ -244,41 +244,6 @@ fn open_dialog_new_instance(app: tauri::AppHandle, state: tauri::State<'_, AppSt
     });
 }
 
-/// Read a document-local asset (image etc.) for standalone HTML export.
-/// Scoped to the current document's folder — the same boundary the
-/// `quickmd-asset` protocol enforces — so a hostile document cannot use the
-/// export path to read arbitrary files.
-#[tauri::command]
-fn read_asset(path: String, state: tauri::State<'_, AppState>) -> Result<AssetData, String> {
-    let doc = state.current_file.lock().unwrap().clone();
-    let Some(dir) = doc.as_deref().and_then(|d| d.parent()) else {
-        return Err("no document open".into());
-    };
-    let canon = resolve_scoped_asset(&path, dir)?;
-    let bytes = std::fs::read(&canon).map_err(|e| e.to_string())?;
-    Ok(AssetData {
-        mime: mime_for(&canon).to_string(),
-        bytes,
-    })
-}
-
-#[derive(serde::Serialize)]
-struct AssetData {
-    mime: String,
-    bytes: Vec<u8>,
-}
-
-/// Canonicalized asset path, refused unless it stays inside the document's
-/// folder (same boundary as the `quickmd-asset` protocol).
-fn resolve_scoped_asset(path: &str, doc_dir: &std::path::Path) -> Result<PathBuf, String> {
-    let canon = std::fs::canonicalize(PathBuf::from(path)).map_err(|e| e.to_string())?;
-    let dir_canon = std::fs::canonicalize(doc_dir).map_err(|e| e.to_string())?;
-    if !canon.starts_with(&dir_canon) {
-        return Err("path outside the document folder".into());
-    }
-    Ok(canon)
-}
-
 /// Open an external link in the system browser (frontend intercepts anchor
 /// clicks; http/https/mailto only, never arbitrary protocols).
 #[tauri::command]
@@ -500,8 +465,7 @@ pub fn run() {
             pick_md_file,
             open_dialog_new_instance,
             open_external,
-            open_link,
-            read_asset
+            open_link
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -647,31 +611,6 @@ mod tests {
         assert_eq!(resolve_local("data:text/html,x", base.as_deref()), None);
         // relative without a base is unresolvable
         assert_eq!(resolve_local("other.md", None), None);
-    }
-
-    #[test]
-    fn read_asset_is_scoped_to_the_document_folder() {
-        let dir = std::env::temp_dir().join("quickmd_asset_scope");
-        let _ = std::fs::create_dir_all(dir.join("sub"));
-        std::fs::write(dir.join("sub").join("ok.png"), b"x").unwrap();
-        let target = dir.join("sub").join("ok.png");
-        let inside = resolve_scoped_asset(&target.to_string_lossy(), &dir);
-        assert!(inside.is_ok(), "{inside:?} target={:?}", target);
-        let outside = std::env::temp_dir().join("quickmd_asset_outside");
-        let _ = std::fs::create_dir_all(&outside);
-        std::fs::write(outside.join("secret.png"), b"x").unwrap();
-        let err = resolve_scoped_asset(
-            &outside.join("secret.png").to_string_lossy(),
-            &dir,
-        )
-        .unwrap_err();
-        assert!(err.contains("outside"), "{err}");
-        // traversal out of the tree is refused too
-        let trav = resolve_scoped_asset(
-            &dir.join("..").join("quickmd_asset_outside").join("secret.png").to_string_lossy(),
-            &dir,
-        );
-        assert!(trav.is_err(), "{trav:?}");
     }
 
     #[test]

@@ -85,8 +85,8 @@ pipeline Markdown → comrak → sanitize → placeholders → registry upgrade.
 | Local link navigation (in-app), back/forward history | ⛔ superseded: user decision — embedded links open via the OS default handler and each document opens in its own instance, so in-app nav/back-forward has nothing to navigate |
 | Shortcuts Ctrl+O / R / F5 / Home / End | ✅ (plus Ctrl+P, Ctrl+=/-/0; existing Ctrl+F, Esc, Ctrl+Shift+T) |
 | Copy as plain / HTML / Markdown | ✅ (context menu; HTML copies the rendered DOM) |
-| Print / PDF | ✅ (Ctrl+P; print stylesheet hides chrome, resets zoom) |
-| Standalone HTML export | ✅ (⭳ button / context menu: app + KaTeX CSS, fonts and in-scope local images inlined as data URIs; `read_asset` enforces the document-folder scope) |
+| Print / PDF | ✅ (Ctrl+P or context menu; *Print Selection* prints just the highlighted text; print stylesheet hides chrome, resets zoom) |
+| Standalone HTML export | ⛔ removed 2026-12-12 (user decision: functionality not wanted; toolbar button, context-menu item, `exportHtml` and the `read_asset` command deleted) |
 | Live reload (debounced, scroll-preserving) | ✅ (backend mtime poll @800 ms → `md-changed` event; frontend re-renders after 300 ms debounce, restores scroll ratio) |
 | Optional stats bar | ⛔ skipped (optional in spec; no value for a minimal viewer) |
 
