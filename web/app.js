@@ -567,6 +567,49 @@ ctxPrint.addEventListener("click", () => {
   hideContextMenu();
   window.print();
 });
+
+// Print Selection: the selection's markup wrapped in #content inside an
+// offscreen srcdoc iframe, so style.css typography and the theme apply.
+// srcdoc is assigned as a DOM property (no attribute escaping needed).
+function selectionPrintDocumentHtml() {
+  const sel = window.getSelection();
+  const wrap = document.createElement("div");
+  if (sel && !sel.isCollapsed) {
+    for (let i = 0; i < sel.rangeCount; i++) wrap.appendChild(sel.getRangeAt(i).cloneContents());
+  }
+  const theme = effectiveTheme() === "dark" ? "dark" : "";
+  return (
+    '<!doctype html>\n<html lang="en" data-theme="' + theme + '">\n<head>\n<meta charset="utf-8">\n' +
+    "<title>QuickMD selection</title>\n" +
+    '<link rel="stylesheet" href="style.css">\n' +
+    '<link rel="stylesheet" href="vendor/katex/katex.min.css">\n' +
+    '</head>\n<body>\n<main id="content">' +
+    wrap.innerHTML +
+    "</main>\n</body>\n</html>"
+  );
+}
+
+function printSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.toString().trim()) return;
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:0;height:0;border:0";
+  iframe.addEventListener("load", () => {
+    try {
+      iframe.contentWindow.print();
+    } finally {
+      iframe.remove();
+    }
+  });
+  iframe.srcdoc = selectionPrintDocumentHtml();
+  document.body.appendChild(iframe);
+}
+
+ctxPrintSel.addEventListener("click", () => {
+  hideContextMenu();
+  printSelection();
+});
 ctxZoomIn.addEventListener("click", () => {
   hideContextMenu();
   applyZoom(0.1);
