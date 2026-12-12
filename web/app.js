@@ -196,6 +196,77 @@ window.addEventListener(
   { passive: false }
 );
 
+// ===== Pan: middle-button drag, or any drag while space is held =====
+// Pan adjusts scroll offsets by the cursor delta divided by zoomLevel so the
+// view tracks the cursor 1:1 at any zoom. A drag that moved more than a few
+// pixels suppresses the click that follows it, so a pan ending over a link
+// never opens that link.
+let panArmed = false;
+let panState = null;
+let panSuppress = false;
+
+function onPanMove(e) {
+  if (!panState) return;
+  const dx = e.clientX - panState.x;
+  const dy = e.clientY - panState.y;
+  panState.moved = Math.max(panState.moved, Math.abs(dx) + Math.abs(dy));
+  content.scrollTop = panState.top - dy / zoomLevel;
+  content.scrollLeft = panState.left - dx / zoomLevel;
+}
+
+function endPan() {
+  if (!panState) return;
+  panSuppress = panState.moved > 4;
+  panState = null;
+  content.classList.remove("panning");
+  window.removeEventListener("pointermove", onPanMove);
+  window.removeEventListener("pointerup", endPan);
+  window.removeEventListener("pointercancel", endPan);
+}
+
+content.addEventListener("mousedown", (e) => {
+  panSuppress = false;
+  if (e.button !== 1 && !(panArmed && e.button === 0)) return;
+  e.preventDefault(); // middle-click autoscroll / text selection
+  panState = {
+    x: e.clientX,
+    y: e.clientY,
+    top: content.scrollTop,
+    left: content.scrollLeft,
+    moved: 0,
+  };
+  content.classList.add("panning");
+  window.addEventListener("pointermove", onPanMove);
+  window.addEventListener("pointerup", endPan);
+  window.addEventListener("pointercancel", endPan);
+});
+
+content.addEventListener(
+  "click",
+  (e) => {
+    if (!panSuppress) return;
+    panSuppress = false;
+    e.preventDefault();
+    e.stopPropagation();
+  },
+  true
+);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== " ") return;
+  const t = e.target;
+  // Inputs keep typing spaces; buttons keep their native activation.
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "BUTTON")) return;
+  e.preventDefault();
+  panArmed = true;
+  content.classList.add("pan-armed");
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key !== " ") return;
+  panArmed = false;
+  content.classList.remove("pan-armed");
+});
+
 function reloadDoc() {
   render(lastLoadedPath);
 }

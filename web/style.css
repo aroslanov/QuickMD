@@ -191,6 +191,15 @@ body {
   font-size: 11px;
 }
 
+#content.pan-armed {
+  cursor: grab;
+}
+
+#content.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
 #content {
   flex: 1 1 auto;
   overflow-y: auto;
