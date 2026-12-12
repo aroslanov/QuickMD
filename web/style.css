@@ -208,6 +208,11 @@ body {
 #content {
   flex: 1 1 auto;
   overflow-y: auto;
+  /* Positioned so absolutely-positioned descendants (KaTeX mathml layers)
+     have their containing block here and get clipped by this scroller;
+     otherwise they leak into the root scroll region and add a second,
+     page-level scrollbar. */
+  position: relative;
   padding: 24px 32px 64px;
 }
 
