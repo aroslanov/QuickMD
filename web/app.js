@@ -194,7 +194,18 @@ window.addEventListener(
   (e) => {
     if (!e.ctrlKey) return;
     e.preventDefault();
+    // Pivot on the cursor: keep the content point under the pointer fixed.
+    // Scroll offsets are pre-zoom local px, so scale by the zoom ratio.
+    const rect = content.getBoundingClientRect();
+    const ox = e.clientX - rect.left;
+    const oy = e.clientY - rect.top;
+    const top = content.scrollTop;
+    const left = content.scrollLeft;
+    const before = zoomLevel;
     applyZoom(e.deltaY < 0 ? 0.1 : -0.1);
+    if (zoomLevel === before) return; // clamped at the limit
+    content.scrollTop = top + oy / before - oy / zoomLevel;
+    content.scrollLeft = left + ox / before - ox / zoomLevel;
   },
   { passive: false }
 );
