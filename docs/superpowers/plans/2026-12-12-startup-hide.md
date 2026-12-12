@@ -37,11 +37,11 @@
 **Interfaces:**
 - Produces: backend command `ui_ready()` (no args) → shows window `main`; frontend calls `invoke("ui_ready")` once after boot settles.
 
-- [ ] **Step 1: Write the failing assertions** — extend `harness-mock.js` with `calls: []` and push every `cmd` in `invoke` plus flags `failRender`/`emptyDoc`. Eval after load: `window.__MOCK__.calls` contains `"ui_ready"` at an index after `"get_rendered_html"`. Also: set `failRender = true`, clear calls, `await render(null)` → `calls` contains `"ui_ready"`; set `emptyDoc = true` (mock returns `{title:"Harness", html:"", source:""}`), clear, `await render(null)` → `"ui_ready"` present.
-- [ ] **Step 2: Run to verify it fails** (today `ui_ready` is never invoked).
-- [ ] **Step 3: Implement** — `tauri.conf.json`: `"visible": false` in the window object. `lib.rs`: `#[tauri::command] fn ui_ready(app: tauri::AppHandle) { if let Some(window) = app.get_webview_window("main") { let _ = window.show(); } }` + register in `invoke_handler`. `app.js` tail: replace `initTheme(); render(null);` with `Promise.all([initTheme(), render(null)]).then(() => invoke("ui_ready").catch((e) => console.error(e)));` with a one-line why-comment.
-- [ ] **Step 4: Re-sync, assert green** for all three paths (normal / failRender / emptyDoc).
-- [ ] **Step 5:** `cargo test --lib` → 45 passed. Commit: `git add src-tauri web/ && git commit -m "feat: hide window until first paint (ui_ready signal)"`.
+- [x] **Step 1: Write the failing assertions** — extend `harness-mock.js` with `calls: []` and push every `cmd` in `invoke` plus flags `failRender`/`emptyDoc`. Eval after load: `window.__MOCK__.calls` contains `"ui_ready"` at an index after `"get_rendered_html"`. Also: set `failRender = true`, clear calls, `await render(null)` → `calls` contains `"ui_ready"`; set `emptyDoc = true` (mock returns `{title:"Harness", html:"", source:""}`), clear, `await render(null)` → `"ui_ready"` present.
+- [x] **Step 2: Run to verify it fails** (today `ui_ready` is never invoked).
+- [x] **Step 3: Implement** — `tauri.conf.json`: `"visible": false` in the window object. `lib.rs`: `#[tauri::command] fn ui_ready(app: tauri::AppHandle) { if let Some(window) = app.get_webview_window("main") { let _ = window.show(); } }` + register in `invoke_handler`. `app.js` tail: replace `initTheme(); render(null);` with `Promise.all([initTheme(), render(null)]).then(() => invoke("ui_ready").catch((e) => console.error(e)));` with a one-line why-comment.
+- [x] **Step 4: Re-sync, assert green** for all three paths (normal / failRender / emptyDoc).
+- [x] **Step 5:** `cargo test --lib` → 45 passed. Commit: `git add src-tauri web/ && git commit -m "feat: hide window until first paint (ui_ready signal)"`.
 
 ---
 
@@ -51,5 +51,5 @@
 - Modify: `docs/feature-status.md` (one row: startup flash removed — window hidden until first paint)
 - Test: real app
 
-- [ ] **Step 1:** `cargo build --release` (kill mdview first). Launch with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` on the showcase doc; wait ~1.5 s; CDP-eval: `#content` has children and `#doc-title` text is set; PrintWindow capture shows themed UI (window appeared).
-- [ ] **Step 2:** restore `~/.configs/quickmd.ini` from `.bak-field`; stop server, close tabs, delete harness dir; ledger line; feature-status row; commit docs.
+- [x] **Step 1:** `cargo build --release` (kill mdview first). Launch with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` on the showcase doc; wait ~1.5 s; CDP-eval: `#content` has children and `#doc-title` text is set; PrintWindow capture shows themed UI (window appeared).
+- [x] **Step 2:** restore `~/.configs/quickmd.ini` from `.bak-field`; stop server, close tabs, delete harness dir; ledger line; feature-status row; commit docs.

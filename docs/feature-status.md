@@ -88,6 +88,7 @@ pipeline Markdown → comrak → sanitize → placeholders → registry upgrade.
 | Print / PDF | ✅ (Ctrl+P or context menu; *Print Selection* prints just the highlighted text; print stylesheet hides chrome, resets zoom) |
 | Standalone HTML export | ⛔ removed 2026-12-12 (user decision: functionality not wanted; toolbar button, context-menu item, `exportHtml` and the `read_asset` command deleted) |
 | Live reload (debounced, scroll-preserving) | ✅ (backend mtime poll @800 ms → `md-changed` event; frontend re-renders after 300 ms debounce, restores scroll ratio) |
+| Startup flash | ⛔ eliminated 2026-12-12 (window created hidden via `visible: false`; `ui_ready` shows it only after theme + first render/empty state/error paint; EnumWindows probe: hidden 58–285 ms, visible at first paint) |
 | Optional stats bar | ⛔ skipped (optional in spec; no value for a minimal viewer) |
 
 ### §10 Security — ✅
