@@ -121,6 +121,9 @@ const tocList = document.getElementById("toc-list");
 const tocToggle = document.getElementById("toc-toggle");
 const rawToggle = document.getElementById("raw-toggle");
 const exportBtn = document.getElementById("export-btn");
+const zoomInBtn = document.getElementById("zoom-in-btn");
+const zoomOutBtn = document.getElementById("zoom-out-btn");
+const zoomResetBtn = document.getElementById("zoom-reset-btn");
 let tocOpen = false;
 let rawOn = false;
 let zoomLevel = 1;
@@ -173,7 +176,25 @@ rawToggle.addEventListener("click", () => setRaw(!rawOn));
 function applyZoom(delta) {
   zoomLevel = delta === 0 ? 1 : Math.min(3, Math.max(0.5, +(zoomLevel + delta).toFixed(2)));
   content.style.zoom = zoomLevel === 1 ? "" : String(zoomLevel);
+  // The reset button doubles as the level readout.
+  zoomResetBtn.textContent = Math.round(zoomLevel * 100) + "%";
 }
+
+zoomInBtn.addEventListener("click", () => applyZoom(0.1));
+zoomOutBtn.addEventListener("click", () => applyZoom(-0.1));
+zoomResetBtn.addEventListener("click", () => applyZoom(0));
+
+// Ctrl+wheel zooms; preventDefault also stops WebView2's own page zoom,
+// which would otherwise stack on top of ours.
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    applyZoom(e.deltaY < 0 ? 0.1 : -0.1);
+  },
+  { passive: false }
+);
 
 function reloadDoc() {
   render(lastLoadedPath);
@@ -275,6 +296,15 @@ document.addEventListener("keydown", (e) => {
       content.scrollTop = 0;
     } else if (e.key === "End") {
       content.scrollTop = content.scrollHeight;
+    } else if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      applyZoom(0.1);
+    } else if (e.key === "-") {
+      e.preventDefault();
+      applyZoom(-0.1);
+    } else if (e.key === "0") {
+      e.preventDefault();
+      applyZoom(0);
     }
     return;
   }
