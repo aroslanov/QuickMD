@@ -58,7 +58,7 @@ function showError(message) {
 
 // Document state for the viewer extras: raw view, TOC, reload, export.
 let lastLoadedPath = null; // null → backend falls back to the CLI argument
-let docSource = ""; // original Markdown (raw view / copy / export)
+let docSource = ""; // original Markdown (raw view / copy as Markdown)
 let renderedHtml = ""; // last rendered payload (restore after raw view)
 
 async function render(path) {
