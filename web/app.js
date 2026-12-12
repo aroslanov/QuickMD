@@ -673,5 +673,11 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-initTheme();
-render(null); // null → backend falls back to the file passed on the command line
+// The window is created hidden (tauri.conf.json): show it only once the
+// themed first paint exists — document, empty state or error box.
+function boot() {
+  return Promise.all([initTheme(), render(null)]).then(() =>
+    invoke("ui_ready").catch((e) => console.error(e))
+  );
+}
+boot();

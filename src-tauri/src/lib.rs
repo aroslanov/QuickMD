@@ -334,6 +334,15 @@ fn set_theme(theme: String, state: tauri::State<'_, AppState>) {
     let _ = config::save(&config::config_path(), &cfg);
 }
 
+/// The frontend signals its first themed paint; the window (created hidden)
+/// is shown only then, so no empty frame ever appears.
+#[tauri::command]
+fn ui_ready(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+}
+
 /// Clamp a saved window position so the window stays on some monitor.
 /// If the saved spot is off every screen (monitor changed / removed), re-center
 /// on the primary monitor.
@@ -465,7 +474,8 @@ pub fn run() {
             pick_md_file,
             open_dialog_new_instance,
             open_external,
-            open_link
+            open_link,
+            ui_ready
         ])
         .setup(|app| {
             let handle = app.handle().clone();

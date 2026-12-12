@@ -12,7 +12,8 @@
         "title": "QuickMD",
         "width": 900,
         "height": 700,
-        "resizable": true
+        "resizable": true,
+        "visible": false
       }
     ],
     "security": {
