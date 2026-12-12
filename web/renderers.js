@@ -300,8 +300,16 @@ const QuickRenderers = (() => {
     inner.className = "lightbox-inner";
     inner.appendChild(svg);
     overlay.appendChild(inner);
-    let scale = 1, tx = 0, ty = 0, dragging = false, sx = 0, sy = 0;
+    // Start at the document zoom so a clicked diagram does not visually
+    // shrink to half size while the document is zoomed in.
+    let scale = parseFloat(document.getElementById("content").style.zoom) || 1,
+      tx = 0,
+      ty = 0,
+      dragging = false,
+      sx = 0,
+      sy = 0;
     const apply = () => { inner.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`; };
+    apply();
     overlay.addEventListener("wheel", (e) => {
       e.preventDefault();
       scale = Math.min(8, Math.max(0.2, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
