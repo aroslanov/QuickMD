@@ -39,11 +39,11 @@
 - Consumes: nothing.
 - Produces: `window.exportHtml` undefined; `docSource` still set in `render()` for raw view / Copy as Markdown.
 
-- [ ] **Step 1: Write the failing assertions** — eval: `!document.getElementById("export-btn")`, `!document.getElementById("ctx-export")`, `typeof window.exportHtml === "undefined"`, topbar children ids contain no `export-btn`.
-- [ ] **Step 2: Run to verify it fails** (all four false today).
-- [ ] **Step 3: Delete the code above** (pure deletion; no replacements).
-- [ ] **Step 4: Re-sync, assert green, and regression-check** — `ctx-copy-md` not disabled after opening the menu with a doc; `{ }` raw toggle still swaps to source.
-- [ ] **Step 5: Commit** — `git add web/ docs/superpowers/plans/2026-12-12-context-menu.md && git commit -m "feat!: remove standalone HTML export from toolbar and context menu"`
+- [x] **Step 1: Write the failing assertions** — eval: `!document.getElementById("export-btn")`, `!document.getElementById("ctx-export")`, `typeof window.exportHtml === "undefined"`, topbar children ids contain no `export-btn`.
+- [x] **Step 2: Run to verify it fails** (all four false today).
+- [x] **Step 3: Delete the code above** (pure deletion; no replacements).
+- [x] **Step 4: Re-sync, assert green, and regression-check** — `ctx-copy-md` not disabled after opening the menu with a doc; `{ }` raw toggle still swaps to source.
+- [x] **Step 5: Commit** — `git add web/ docs/superpowers/plans/2026-12-12-context-menu.md && git commit -m "feat!: remove standalone HTML export from toolbar and context menu"`
 
 ---
 
@@ -66,11 +66,11 @@ Handler bodies (each: `hideContextMenu()` first, then):
 - `ctx-theme` → `cycleTheme()`
 - `ctx-print-sel` wired in task 3.
 
-- [ ] **Step 1: Write the failing assertions** — menu item ids in the fixed order; every `#ctx-menu button` computed `display: block`; opening via synthetic `contextmenu` at `(innerWidth-10, innerHeight-10)` keeps the menu clamped on-screen.
-- [ ] **Step 2: Run to verify it fails.**
-- [ ] **Step 3: Implement markup, CSS selector generalization, consts, disabled rule, handlers, and the `applyZoom` label mirror.**
-- [ ] **Step 4: Re-sync, assert green** — order + block style + clamp; `ctx-zoom-in` click → zoom 1.1 and `ctx-zoom-reset` reads `110%`; `ctx-toc` click toggles `#toc` hidden; `ctx-print` click calls `window.print` (stub `window.print` in harness first); with no selection `ctx-print-sel` and `ctx-copy` disabled, `ctx-open` focused.
-- [ ] **Step 5: Commit** — `git add web/ && git commit -m "feat: context menu mirrors topbar controls, unified vertical style, adds Print"`
+- [x] **Step 1: Write the failing assertions** — menu item ids in the fixed order; every `#ctx-menu button` computed `display: block`; opening via synthetic `contextmenu` at `(innerWidth-10, innerHeight-10)` keeps the menu clamped on-screen.
+- [x] **Step 2: Run to verify it fails.**
+- [x] **Step 3: Implement markup, CSS selector generalization, consts, disabled rule, handlers, and the `applyZoom` label mirror.**
+- [x] **Step 4: Re-sync, assert green** — order + block style + clamp; `ctx-zoom-in` click → zoom 1.1 and `ctx-zoom-reset` reads `110%`; `ctx-toc` click toggles `#toc` hidden; `ctx-print` click calls `window.print` (stub `window.print` in harness first); with no selection `ctx-print-sel` and `ctx-copy` disabled, `ctx-open` focused.
+- [x] **Step 5: Commit** — `git add web/ && git commit -m "feat: context menu mirrors topbar controls, unified vertical style, adds Print"`
 
 ---
 
@@ -84,11 +84,11 @@ Handler bodies (each: `hideContextMenu()` first, then):
 - Produces: `window.selectionPrintDocumentHtml()` (classic script → global) returning the `srcdoc` string: `<!doctype html><html data-theme="…"><head>` with `<link rel="stylesheet" href="style.css">` and `<link rel="stylesheet" href="vendor/katex/katex.min.css">`, `</head><body><main id="content">` + escaped selection HTML + `</main></body></html>`; theme from `effectiveTheme() === "dark" ? "dark" : ""`; escape `&` then `"` in the payload.
 - `printSelection()`: bail when no non-collapsed selection; build the string; create `<iframe>` (offscreen, `border:0`, 0×0), set `srcdoc`, one-shot `load` listener → `iframe.contentWindow.print()` then `iframe.remove()`; append to body. Handler: `hideContextMenu(); printSelection();`.
 
-- [ ] **Step 1: Write the failing assertion** — select a range spanning two block children of `#content` via `document.createRange()` + `selection.addRange`; eval `window.selectionPrintDocumentHtml()`; assert it contains `<main id="content">`, the first and last selected element's tag, `href="style.css"`, `href="vendor/katex/katex.min.css"`, and `data-theme=""` in light theme.
-- [ ] **Step 2: Run to verify it fails** (function undefined).
-- [ ] **Step 3: Implement builder + glue + handler.**
-- [ ] **Step 4: Re-sync, assert green**; also assert menu with a selection enables `ctx-print-sel` and with no selection disables it (no click on the enabled item).
-- [ ] **Step 5: Commit** — `git add web/app.js && git commit -m "feat: print selection from the context menu"`
+- [x] **Step 1: Write the failing assertion** — select a range spanning two block children of `#content` via `document.createRange()` + `selection.addRange`; eval `window.selectionPrintDocumentHtml()`; assert it contains `<main id="content">`, the first and last selected element's tag, `href="style.css"`, `href="vendor/katex/katex.min.css"`, and `data-theme=""` in light theme.
+- [x] **Step 2: Run to verify it fails** (function undefined).
+- [x] **Step 3: Implement builder + glue + handler.**
+- [x] **Step 4: Re-sync, assert green**; also assert menu with a selection enables `ctx-print-sel` and with no selection disables it (no click on the enabled item).
+- [x] **Step 5: Commit** — `git add web/app.js && git commit -m "feat: print selection from the context menu"`
 
 ---
 
@@ -98,9 +98,9 @@ Handler bodies (each: `hideContextMenu()` first, then):
 - Modify: `src-tauri/src/lib.rs` (delete `read_asset` fn ~247-263, `AssetData` struct ~265-269, `resolve_scoped_asset` fn ~271-…, its `invoke_handler` entry ~504, and test `read_asset_is_scoped_to_the_document_folder` ~652-675; keep `mime_for` — the protocol uses it)
 - Test: `cargo test --lib`
 
-- [ ] **Step 1:** delete the four items.
-- [ ] **Step 2:** `cargo test --lib` → 45 passed, 0 failed; `cargo build --release` → Finished.
-- [ ] **Step 3: Commit** — `git add src-tauri && git commit -m "chore: remove read_asset command and helpers (export was its only caller)"`
+- [x] **Step 1:** delete the four items.
+- [x] **Step 2:** `cargo test --lib` → 45 passed, 0 failed; `cargo build --release` → Finished.
+- [x] **Step 3: Commit** — `git add src-tauri && git commit -m "chore: remove read_asset command and helpers (export was its only caller)"`
 
 ---
 
@@ -118,5 +118,5 @@ Handler bodies (each: `hideContextMenu()` first, then):
 
 **Files:** none modified (verification only)
 
-- [ ] **Step 1:** real-app capture: right-click injection (RIGHTDOWN/RIGHTUP after per-click activation) over the showcase doc → menu shows all twelve items in unified style on one column; topbar capture shows `− 100% + ☰ { } ◐` (no ⭳).
-- [ ] **Step 2:** restore `~/.configs/quickmd.ini` from `.bak-field`; stop harness server; close harness tabs; delete harness dir; ledger line to `.superpowers/sdd/design-extensions/progress.md`.
+- [x] **Step 1:** real-app capture: right-click injection (RIGHTDOWN/RIGHTUP after per-click activation) over the showcase doc → menu shows all twelve items in unified style on one column; topbar capture shows `− 100% + ☰ { } ◐` (no ⭳).
+- [x] **Step 2:** restore `~/.configs/quickmd.ini` from `.bak-field`; stop harness server; close harness tabs; delete harness dir; ledger line to `.superpowers/sdd/design-extensions/progress.md`.
