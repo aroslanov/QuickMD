@@ -76,6 +76,9 @@ async function render(path) {
   document.title = title;
   docTitle.textContent = title === "QuickMD" ? "" : title;
   docSource = payload.source || "";
+  // Nothing to export (empty state, load error, pre-render): disable instead
+  // of silently no-opping on click, mirroring the ctx-menu rule.
+  exportBtn.disabled = !docSource;
 
   if (payload.error) {
     renderedHtml = "";

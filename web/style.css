@@ -176,6 +176,11 @@ body {
   border-color: var(--link);
 }
 
+#topbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 #topbar button.active {
   border-color: var(--link);
   color: var(--link);
