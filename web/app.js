@@ -76,9 +76,6 @@ async function render(path) {
   document.title = title;
   docTitle.textContent = title === "QuickMD" ? "" : title;
   docSource = payload.source || "";
-  // Nothing to export (empty state, load error, pre-render): disable instead
-  // of silently no-opping on click, mirroring the ctx-menu rule.
-  exportBtn.disabled = !docSource;
 
   if (payload.error) {
     renderedHtml = "";
@@ -123,7 +120,7 @@ const toc = document.getElementById("toc");
 const tocList = document.getElementById("toc-list");
 const tocToggle = document.getElementById("toc-toggle");
 const rawToggle = document.getElementById("raw-toggle");
-const exportBtn = document.getElementById("export-btn");
+
 const zoomInBtn = document.getElementById("zoom-in-btn");
 const zoomOutBtn = document.getElementById("zoom-out-btn");
 const zoomResetBtn = document.getElementById("zoom-reset-btn");
@@ -303,71 +300,7 @@ if (window.__TAURI__ && window.__TAURI__.event) {
   });
 }
 
-// ===== Export: standalone HTML (CSS + KaTeX fonts + local images inlined) =====
-function bytesToBase64(bytes) {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(bin);
-}
 
-async function exportHtml() {
-  if (!docSource) return;
-  try {
-    const [appCss, katexCss] = await Promise.all([
-      fetch("style.css").then((r) => r.text()),
-      fetch("vendor/katex/katex.min.css").then((r) => r.text()),
-    ]);
-    // Inline the KaTeX fonts referenced by its CSS so the export needs
-    // nothing. The vendored set ships woff2 only; src entries for other
-    // formats are dropped so the export has no dangling urls.
-    let fontsCss = katexCss;
-    const refs = Array.from(new Set(katexCss.match(/url\((["']?)[^)"']+\1\)/g) || []));
-    for (const ref of refs) {
-      const m = ref.match(/url\((["']?)([^)"']+)\1\)/);
-      if (!m || !m[2].endsWith(".woff2")) continue;
-      const resp = await fetch("vendor/katex/" + m[2]);
-      if (!resp.ok) continue;
-      const buf = new Uint8Array(await resp.arrayBuffer());
-      fontsCss = fontsCss.split(ref).join("url(data:font/woff2;base64," + bytesToBase64(buf) + ")");
-    }
-    fontsCss = fontsCss.replace(/,\s*url\([^)]*\)\s*format\("(?:woff|ttf)"\)/g, "");
-    const clone = content.cloneNode(true);
-    clone.querySelectorAll(".diagram-btns, .copybtn").forEach((n) => n.remove());
-    // Swap scoped-asset images for inline data URIs (backend enforces scope).
-    for (const img of Array.from(clone.querySelectorAll("img"))) {
-      const src = img.getAttribute("src") || "";
-      const m =
-        src.match(/^https?:\/\/quickmd-asset\.localhost\/(.*)$/) ||
-        src.match(/^quickmd-asset:\/\/localhost\/(.*)$/);
-      if (!m) continue;
-      try {
-        const asset = await invoke("read_asset", { path: decodeURIComponent(m[1]) });
-        img.setAttribute("src", "data:" + asset.mime + ";base64," + bytesToBase64(new Uint8Array(asset.bytes)));
-      } catch (e) {
-        console.warn("export: asset not inlined", e);
-      }
-    }
-    const themeAttr = effectiveTheme() === "dark" ? ' data-theme="dark"' : "";
-    const name = (docTitle.textContent || "document").replace(/[\\/:*?"<>|]/g, "_");
-    const doc =
-      '<!doctype html>\n<html lang="en"' + themeAttr + '>\n<head>\n<meta charset="utf-8">\n' +
-      "<title>" + (docTitle.textContent || "QuickMD").replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</title>\n" +
-      "<style>\n" + appCss + "\n" + fontsCss + "\n</style>\n</head>\n<body>\n" +
-      '<main id="content">' + clone.innerHTML + "</main>\n</body>\n</html>";
-    const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name + ".html";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  } catch (e) {
-    console.error("export failed", e);
-  }
-}
-
-exportBtn.addEventListener("click", exportHtml);
 
 // Viewer keyboard shortcuts (Ctrl+F / Esc / Ctrl+T live near their features).
 document.addEventListener("keydown", (e) => {
@@ -549,7 +482,6 @@ const ctxOpen = document.getElementById("ctx-open");
 const ctxCopy = document.getElementById("ctx-copy");
 const ctxCopyHtml = document.getElementById("ctx-copy-html");
 const ctxCopyMd = document.getElementById("ctx-copy-md");
-const ctxExport = document.getElementById("ctx-export");
 
 function hideContextMenu() {
   ctxMenu.classList.remove("open");
@@ -567,7 +499,6 @@ document.addEventListener("contextmenu", (e) => {
   ctxCopy.disabled = !hasSel;
   ctxCopyHtml.disabled = !content.innerHTML.trim() || rawOn;
   ctxCopyMd.disabled = !docSource;
-  ctxExport.disabled = !docSource;
   ctxMenu.classList.add("open");
   ctxMenu.style.left = "0px";
   ctxMenu.style.top = "0px";
@@ -618,10 +549,6 @@ async function copyString(text) {
 
 ctxCopyHtml.addEventListener("click", () => copyString(content.innerHTML));
 ctxCopyMd.addEventListener("click", () => copyString(docSource));
-ctxExport.addEventListener("click", () => {
-  hideContextMenu();
-  exportHtml();
-});
 document.addEventListener("click", (e) => {
   if (ctxMenu.classList.contains("open") && !ctxMenu.contains(e.target)) {
     hideContextMenu();
